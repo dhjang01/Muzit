@@ -1,0 +1,33 @@
+# Secrets and local authentication
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials*.json
+token*.json
+*.pem
+*.key
+
+# Datasets, audio and local databases
+data/
+datasets/
+feasibility/data/
+*.mp3
+*.wav
+*.flac
+*.sqlite
+*.sqlite3
+*.db
+
+# Dependencies and build output
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+coverage/
+.DS_Store
+Thumbs.db
