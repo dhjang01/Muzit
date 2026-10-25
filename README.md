@@ -15,6 +15,15 @@ P-실무프로젝트 · SW 1분반 5조
 - [회의·멘토링·기여 기록](docs/progress.md)
 - [사전·최종 제출물](docs/submissions.md)
 
+## 사전평가 확정 자료 · 2026-10-25
+
+- [과제계획서 Word](SW-1분반-5조_과제계획서.docx)
+- [발표자료 PPTX](SW-1분반-5조_발표자료.pptx) · [발표자료 PDF](SW-1분반-5조_발표자료.pdf)
+- [발표 영상](https://youtu.be/qAjbnr0bYdw) · 일부 공개, 7분 37초
+- [YouTube 링크 TXT](SW-1분반-5조_유튜브링크.txt)
+
+제출용 ZIP은 위 네 파일로 구성합니다. 사이버캠퍼스 제출은 팀장 1명이 별도로 진행합니다.
+
 ## 핵심 흐름
 
 취향 파악 → 상황 입력 → 추천 → 피드백 수정 → 플랫폼 저장
@@ -23,15 +32,15 @@ P-실무프로젝트 · SW 1분반 5조
 
 ## 팀과 역할
 
-| 이름 | GitHub |
-| --- | --- |
-| 오서영 | [00-young](https://github.com/00-young) |
-| 이영지 | [dldudwl0813](https://github.com/dldudwl0813) |
-| 임현준 | [gdboy1212](https://github.com/gdboy1212) |
-| 장동현 | [dhjang01](https://github.com/dhjang01) |
-| 조윤성 | [tripyle](https://github.com/tripyle) |
+| 이름 | GitHub | 임시 역할 |
+| --- | --- | --- |
+| 오서영 | [00-young](https://github.com/00-young) | 화면·사용자 경험 |
+| 이영지 | [dldudwl0813](https://github.com/dldudwl0813) | 서버·데이터 관리 |
+| 임현준 | [gdboy1212](https://github.com/gdboy1212) | 데이터 정제·상황 라벨 구축 |
+| 장동현 | [dhjang01](https://github.com/dhjang01) | 플랫폼 연동·통합 검증 |
+| 조윤성 | [tripyle](https://github.com/tripyle) | 추천 알고리즘·성능 평가 |
 
-담당자는 협의 후 확정합니다. 작업은 화면·UX / 서버·데이터 관리 / 데이터·라벨 / 추천·평가 / 플랫폼 연동·통합의 5개 파트로 구분합니다.
+과제계획서 기준 임시 배분이며, 팀 협의 후 추후 조정 예정입니다.
 
 ## 개발 구조 초안
 
