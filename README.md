@@ -23,7 +23,13 @@ P-실무프로젝트 · SW 1분반 5조
 
 ## 팀과 역할
 
-오서영 · 이영지 · 임현준 · 장동현 · 조윤성
+| 이름 | GitHub |
+| --- | --- |
+| 오서영 | [00-young](https://github.com/00-young) |
+| 이영지 | [dldudwl0813](https://github.com/dldudwl0813) |
+| 임현준 | [gdboy1212](https://github.com/gdboy1212) |
+| 장동현 | [dhjang01](https://github.com/dhjang01) |
+| 조윤성 | [tripyle](https://github.com/tripyle) |
 
 담당자는 협의 후 확정합니다. 작업은 화면·UX / 서버·데이터 관리 / 데이터·라벨 / 추천·평가 / 플랫폼 연동·통합의 5개 파트로 구분합니다.
 
