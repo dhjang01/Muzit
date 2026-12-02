@@ -1,0 +1,234 @@
+[
+  {
+    "song_id": 247655,
+    "title": "悋気 / Rinki (질투)",
+    "artist": [
+      "iwamizu"
+    ],
+    "genre": [
+      "J-POP"
+    ],
+    "activity_scores": {
+      "공부": 57,
+      "작업": null,
+      "운동": null,
+      "휴식": 75
+    },
+    "mood_scores": {
+      "차분한": 81,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 36,
+    "group": "J-POP"
+  },
+  {
+    "song_id": 610207,
+    "title": "MR.TAXI",
+    "artist": [
+      "소녀시대 (GIRLS` GENERATION)"
+    ],
+    "genre": [
+      "J-POP"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": null,
+      "운동": 55,
+      "휴식": null
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 41,
+    "group": "J-POP"
+  },
+  {
+    "song_id": 141269,
+    "title": "Poets",
+    "artist": [
+      "Abe Fuyumi"
+    ],
+    "genre": [
+      "J-POP"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": null,
+      "운동": null,
+      "휴식": 93
+    },
+    "mood_scores": {
+      "차분한": 74,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 53,
+    "group": "J-POP"
+  },
+  {
+    "song_id": 350676,
+    "title": "Autumn In Quebec",
+    "artist": [
+      "Steve Barakatt"
+    ],
+    "genre": [
+      "POP"
+    ],
+    "activity_scores": {
+      "공부": 70,
+      "작업": 76,
+      "운동": null,
+      "휴식": 94
+    },
+    "mood_scores": {
+      "차분한": 49,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 56,
+    "group": "POP"
+  },
+  {
+    "song_id": 80801,
+    "title": "Drugs & The Internet",
+    "artist": [
+      "Lauv"
+    ],
+    "genre": [
+      "POP"
+    ],
+    "activity_scores": {
+      "공부": 19,
+      "작업": null,
+      "운동": null,
+      "휴식": 62
+    },
+    "mood_scores": {
+      "차분한": 57,
+      "신나는": 85
+    },
+    "duration_sec": null,
+    "playlist_count": 115,
+    "group": "POP"
+  },
+  {
+    "song_id": 341031,
+    "title": "Break Free (Feat. Zedd)",
+    "artist": [
+      "Ariana Grande"
+    ],
+    "genre": [
+      "POP"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": null,
+      "운동": 100,
+      "휴식": null
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 79
+    },
+    "duration_sec": null,
+    "playlist_count": 42,
+    "group": "POP"
+  },
+  {
+    "song_id": 428052,
+    "title": "피아노 (Inst.)",
+    "artist": [
+      "토이"
+    ],
+    "genre": [
+      "발라드"
+    ],
+    "activity_scores": {
+      "공부": 75,
+      "작업": 78,
+      "운동": null,
+      "휴식": 97
+    },
+    "mood_scores": {
+      "차분한": 93,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 187,
+    "group": "가요"
+  },
+  {
+    "song_id": 154649,
+    "title": "미지",
+    "artist": [
+      "스웨덴세탁소"
+    ],
+    "genre": [
+      "인디음악",
+      "발라드"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": 81,
+      "운동": null,
+      "휴식": 99
+    },
+    "mood_scores": {
+      "차분한": 99,
+      "신나는": null
+    },
+    "duration_sec": null,
+    "playlist_count": 499,
+    "group": "가요"
+  },
+  {
+    "song_id": 613077,
+    "title": "나팔바지",
+    "artist": [
+      "싸이 (PSY)"
+    ],
+    "genre": [
+      "댄스"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": null,
+      "운동": 100,
+      "휴식": 1
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 89
+    },
+    "duration_sec": null,
+    "playlist_count": 244,
+    "group": "가요"
+  },
+  {
+    "song_id": 205726,
+    "title": "빙글뱅글 (Bingle Bangle)",
+    "artist": [
+      "AOA"
+    ],
+    "genre": [
+      "아이돌",
+      "댄스"
+    ],
+    "activity_scores": {
+      "공부": null,
+      "작업": 34,
+      "운동": 83,
+      "휴식": 18
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 98
+    },
+    "duration_sec": null,
+    "playlist_count": 339,
+    "group": "가요"
+  }
+]
