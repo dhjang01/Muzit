@@ -57,3 +57,4 @@ def get_taste_report(scope: Literal["session"] = "session", session_id: str = De
         "top_artists": [{"아티스트": name, "선택/저장 횟수": n} for name, n in artists.most_common(5)],
         "top_tags": dict(genres.most_common(5)), "persona_title": title, "persona_desc": desc,
     }
+
