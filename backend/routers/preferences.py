@@ -279,3 +279,4 @@ def apply_playlist(req: PlaylistSelection, db: Session = Depends(get_db), sessio
         db.delete(previous)
     db.commit()
     return read_profile(db, session_id)
+
