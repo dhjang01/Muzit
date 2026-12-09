@@ -17,10 +17,10 @@ P-실무프로젝트 · SW 1분반 5조
 
 ## 사전평가 확정 자료 · 2026-10-25
 
-- [과제계획서 Word](SW-1분반-5조_과제계획서.docx)
-- [발표자료 PPTX](SW-1분반-5조_발표자료.pptx) · [발표자료 PDF](SW-1분반-5조_발표자료.pdf)
+- [과제계획서 Word](submissions/SW-1분반-5조_과제계획서.docx)
+- [발표자료 PPTX](submissions/SW-1분반-5조_발표자료.pptx) · [발표자료 PDF](submissions/SW-1분반-5조_발표자료.pdf)
 - [발표 영상](https://youtu.be/qAjbnr0bYdw) · 일부 공개, 7분 37초
-- [YouTube 링크 TXT](SW-1분반-5조_유튜브링크.txt)
+- [YouTube 링크 TXT](submissions/SW-1분반-5조_유튜브링크.txt)
 
 제출용 ZIP은 위 네 파일로 구성합니다. 사이버캠퍼스 제출은 팀장 1명이 별도로 진행합니다.
 
@@ -42,19 +42,18 @@ P-실무프로젝트 · SW 1분반 5조
 
 과제계획서 기준 임시 배분이며, 팀 협의 후 추후 조정 예정입니다.
 
-## 개발 구조 초안
+## 저장소 구조
 
-예정된 개발 디렉터리 구성입니다. 기술 문서는 `docs/`에서 관리합니다.
+공유 ZIP의 `Team5_local/` 안쪽이 저장소 루트에 해당합니다. 최신 `main`을 반영한 작업 브랜치에서 담당 파일을 원래 경로에 추가해 주세요.
 
 ```text
-frontend/       # 설문·상황 입력·추천·피드백 화면
-backend/        # API·설정 저장·플랫폼 인증 및 저장
-recommendation/ # 라벨 처리·기준선·상황 반영 추천
-tests/          # 단위·통합·실패 시나리오 테스트
-docs/           # 설계·실험·협업·제출물 안내
+backend/
+  routers/     # FastAPI 경로
+  services/    # 추천·취향·플랫폼 연동 로직
+frontend/      # Streamlit 화면
+docs/          # 프로젝트 문서
+submissions/   # 제출 자료와 발표 영상 링크
 ```
-
-기술 후보: React/TypeScript, FastAPI, SQLite, Python/pandas/scikit-learn. 버전과 실행 명령은 구현 후 기록합니다.
 
 ## 협업과 공개 준비
 
