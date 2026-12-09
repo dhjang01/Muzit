@@ -128,3 +128,4 @@ def profile_signals(profile):
         add(sid, weight, reason)
     return {sid: (1 - remaining, list(dict.fromkeys(reason for _, reason in best)))
             for sid, (remaining, best) in signals.items()}
+
