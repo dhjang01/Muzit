@@ -1,0 +1,240 @@
+[
+  {
+    "song_id": 689747,
+    "title": "Ghost In The Machine (Radio Edit.)",
+    "artist": [
+      "Blasterjaxx",
+      "MOTi"
+    ],
+    "genre": [
+      "EDM",
+      "일렉트로니카"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": 39,
+      "휴식": null,
+      "이동": 43
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 72,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 36
+  },
+  {
+    "song_id": 121073,
+    "title": "지켜줘 (Feat. Brother Su)",
+    "artist": [
+      "스윙스"
+    ],
+    "genre": [
+      "랩/힙합"
+    ],
+    "activity_scores": {
+      "집중": 8,
+      "운동": null,
+      "휴식": 10,
+      "이동": 9
+    },
+    "mood_scores": {
+      "차분한": 21,
+      "신나는": null,
+      "슬픈": 19
+    },
+    "duration_sec": null,
+    "playlist_count": 68
+  },
+  {
+    "song_id": 26966,
+    "title": "Bike` 09",
+    "artist": [
+      "페퍼톤스 (Peppertones)"
+    ],
+    "genre": [
+      "인디음악",
+      "록/메탈"
+    ],
+    "activity_scores": {
+      "집중": 26,
+      "운동": 46,
+      "휴식": 41,
+      "이동": 33
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": null,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 29
+  },
+  {
+    "song_id": 297169,
+    "title": "나이야 가라",
+    "artist": [
+      "김용임"
+    ],
+    "genre": [
+      "성인가요",
+      "OST"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": null,
+      "휴식": null,
+      "이동": null
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 67,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 7
+  },
+  {
+    "song_id": 265095,
+    "title": "인연",
+    "artist": [
+      "푸디토리움"
+    ],
+    "genre": [
+      "재즈"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": null,
+      "휴식": null,
+      "이동": null
+    },
+    "mood_scores": {
+      "차분한": 59,
+      "신나는": null,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 8
+  },
+  {
+    "song_id": 241987,
+    "title": "금요일밤 (Feat. 정기고)",
+    "artist": [
+      "마마무 (Mamamoo)"
+    ],
+    "genre": [
+      "R&B/Soul",
+      "아이돌"
+    ],
+    "activity_scores": {
+      "집중": 25,
+      "운동": 15,
+      "휴식": 32,
+      "이동": 23
+    },
+    "mood_scores": {
+      "차분한": 10,
+      "신나는": 28,
+      "슬픈": 12
+    },
+    "duration_sec": null,
+    "playlist_count": 78
+  },
+  {
+    "song_id": 151606,
+    "title": "이렇게 길 따라",
+    "artist": [
+      "김연지"
+    ],
+    "genre": [
+      "OST",
+      "발라드"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": null,
+      "휴식": null,
+      "이동": 53
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": null,
+      "슬픈": 55
+    },
+    "duration_sec": null,
+    "playlist_count": 11
+  },
+  {
+    "song_id": 111286,
+    "title": "힙합의 원리",
+    "artist": [
+      "도넛맨 (Donutman)"
+    ],
+    "genre": [
+      "인디음악",
+      "랩/힙합"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": null,
+      "휴식": null,
+      "이동": 74
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": null,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 5
+  },
+  {
+    "song_id": 589493,
+    "title": "あの日にかえりたい / Anohini Kaeritai (그날로 돌아가고 싶어)",
+    "artist": [
+      "Takeuchi Noriyasu"
+    ],
+    "genre": [
+      "J-POP"
+    ],
+    "activity_scores": {
+      "집중": 63,
+      "운동": null,
+      "휴식": 49,
+      "이동": null
+    },
+    "mood_scores": {
+      "차분한": 60,
+      "신나는": null,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 13
+  },
+  {
+    "song_id": 94276,
+    "title": "Karma (Feat. Shanti People)",
+    "artist": [
+      "Vini Vici",
+      "Reality Test"
+    ],
+    "genre": [
+      "EDM"
+    ],
+    "activity_scores": {
+      "집중": null,
+      "운동": 98,
+      "휴식": null,
+      "이동": 59
+    },
+    "mood_scores": {
+      "차분한": null,
+      "신나는": 79,
+      "슬픈": null
+    },
+    "duration_sec": null,
+    "playlist_count": 9
+  }
+]
