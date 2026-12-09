@@ -10,7 +10,7 @@
 - [x] ZIP 파일명·내용 확인: SW 1분반 5조 기준, 분반 공지 대조
 - [ ] 팀장 1명 사이버캠퍼스 제출 및 완료 확인
 
-확정 파일: [계획서](../SW-1분반-5조_과제계획서.docx), [PPTX](../SW-1분반-5조_발표자료.pptx), [PDF](../SW-1분반-5조_발표자료.pdf), [영상 링크 TXT](../SW-1분반-5조_유튜브링크.txt).
+확정 파일: [계획서](../submissions/SW-1분반-5조_과제계획서.docx), [PPTX](../submissions/SW-1분반-5조_발표자료.pptx), [PDF](../submissions/SW-1분반-5조_발표자료.pdf), [영상 링크 TXT](../submissions/SW-1분반-5조_유튜브링크.txt).
 
 [발표 영상](https://youtu.be/qAjbnr0bYdw): 일부 공개, 7분 37초. 2026-10-25 링크 접속 및 재생 확인.
 
