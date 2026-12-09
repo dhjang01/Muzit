@@ -1,0 +1,254 @@
+"""Natural-language playlist requests, from keyword extraction to label IDs."""
+import os
+import re
+import unicodedata
+from threading import Lock
+
+from .melon_classifier import LABELS, classify_sentence, request_items
+
+THRESHOLD = 0.5359503626823425
+REPO = "BM-K/KoSimCSE-roberta-multitask"
+REVISION = "c83e4efdf7ee6647e62498ce8738e4efe10e5def"
+EXTRACT = """이번에 실제로 음악을 듣는 상황과, 듣고 싶은 음악의 조건만 뽑으세요.
+조건마다 evidence에 원문의 연속된 글자를 그대로 복사하세요. keyword에도 그 안에서
+해당 조건을 표현한 말만 복사하세요. 조사는 떼도 됩니다. 명백한 오타만 최소한으로 고치세요.
+단어 하나로 의미가 달라지면 의미가 통하는 구절을 그대로 쓰세요.
+원문에 없는 개념, 빈칸을 채우는 기본값, 무관하다고 한 조건, 부정·과거·인용·남의 이야기,
+제목이나 가사 속 단어는 제외하세요. 실제 청취 활동과 분위기 요청을 구분하세요.
+조건이 없으면 빈 배열입니다. 단순한 수식어로 새 조건을 만들지 마세요."""
+EVIDENCE_ITEM = {"type": "object", "additionalProperties": False, "required": ["evidence", "keyword"],
+                 "properties": {"evidence": {"type": "string"}, "keyword": {"type": "string"}}}
+TITLE_AWARE_EXTRACT = """음악 추천 요청에서 같은 단어라도 문장에서 쓰인 용도를 먼저 구분하세요.
+title은 곡명으로 찾는 글자나 이름입니다. 따옴표 유무와 관계없이 제목에 들어갈 말, 제목 전체,
+시작·끝 글자, 이전에 들은 트랙의 이름은 title입니다. 검색하려는 이름 전체를 한 항목으로 복사하세요.
+intent는 이번에 실제로 들을 상황 또는 원하는 음악의 성격입니다. 원문의 해당 표현을 그대로 쓰세요.
+시간과 활동이 모두 요구되면 두 항목에 각각 짧은 keyword를 쓰고 같은 evidence를 공유해도 됩니다.
+예: '제목에 바다가 있으면 좋겠고 달릴 때 틀 거야'에서 '바다'는 title, '달릴'은 intent입니다.
+이름만 찾는 주문이면 intent는 0개입니다. 제목 속 장르·장소·시간을 intent로 다시 쓰지 마세요.
+반대로 '제목은 상관없고'나 취향을 강조한 따옴표 자체는 제목 조건이 아닙니다.
+같은 표현이 제목과 실제 상황에 각각 나오면 별개의 근거를 인용해 실제 상황은 살리세요.
+evidence는 그 용도를 드러내는 원문의 연속된 구절이고 keyword는 그 안의 핵심 표현입니다.
+부정, 남의 취향, 지난 일, 제목을 설명하는 말, 일반적인 '노래', 수량은 intent에서 제외하세요.
+무엇을 들을지 명시하지 않은 조건에 다른 의미를 덧붙이지 마세요."""
+SCOPED_ITEM = {**EVIDENCE_ITEM, "required": ["role", "evidence", "keyword"],
+               "properties": {"role": {"type": "string", "enum": ["title", "intent"]},
+                              **EVIDENCE_ITEM["properties"]}}
+REQUEST_EXTRACT = """사용자가 지금 원하는 플레이리스트의 독립적인 조건을 하나씩 분리하세요.
+각 evidence는 그 조건의 원문 연속 구절, keyword는 그 안에서 직접 인용한 핵심 단어입니다.
+명백한 오타만 최소한으로 고칩니다. 같은 근거의 '피아노 연주곡'도 두 조건으로 나누세요.
+intent에는 실제 청취 상황·시간·장소·계절·분위기·주제·장르·악기·연주 형태를 넣습니다.
+title에는 명시적인 제목 검색 조건을, unsupported에는 그 밖의 적용 불가능한 요구를 넣습니다.
+예: 특정 가사 문구, 발매 연도, 곡 길이, BPM 수치, 앨범 표지 색, 특정 가수만/제외 등 사실 확인이나 필터가 필요한 요구.
+지원하는 장르라도 명시적으로 제외하라는 요청은 unsupported입니다. '상관없다'고 한 조건, 단순 배경 설명은 생략하세요.
+다른 조건을 수식하는 말과 실제 선곡 조건을 구별하세요. 곡명이나 가사에만 등장한 단어는 intent가 아닙니다.
+문장 끝에 장르만 단독으로 나와도 남은 요청의 핵심입니다. '출근할 때 들을 록'은 '출근'과 '록' 두 항목입니다.
+단독으로 쓰인 '곡', '음악', '노래', '추천', '플레이리스트'는 조건이 아닙니다.
+title과 unsupported의 evidence에는 조건의 종류와 대상이 보이는 가장 짧은 원문 구절을 복사하세요.
+수식받는 장르·분위기를 그 구절에 섞지 마세요. '제목에 바다가 들어간 재즈'는 title('제목에 바다가 들어간')과
+intent('재즈')입니다. '가사에 재즈가 나오는 곡'은 unsupported 하나입니다. '3분 이내의 차분한 곡'은
+unsupported('3분 이내')와 intent('차분한')입니다. '3분 동안 운동할 때'의 시간은 곡 길이 조건이 아닙니다."""
+REQUEST_ITEM = {**SCOPED_ITEM, "properties": {**SCOPED_ITEM["properties"],
+                "role": {"type": "string", "enum": ["intent", "title", "unsupported"]}}}
+SPLIT_EXTRACT = EXTRACT + """
+한 구절에 이번 선곡을 각각 제한하는 독립 조건이 여럿이면 각 조건에 항목 하나를 쓰세요.
+같은 evidence를 여러 항목에 재사용해도 됩니다. keyword는 해당 조건만 나타내는 원문 속 가장 짧은 자립 표현입니다.
+예: '피아노 연주곡을 부탁해'는 같은 근거 '피아노 연주곡'에서 '피아노'와 '연주곡' 두 항목입니다.
+듣는 활동과 시간, 장르와 원하는 분위기도 각각 명시되면 같은 원칙으로 나누세요.
+'비 오는 날', '스트레스 해소'처럼 합쳐야 하나의 뜻이 되는 말은 보존하세요.
+분리 전에 조건 전체의 문맥을 확인하세요. 제목 인용이나 원하지 않는 조건은 일부 단어도 추출하지 마세요.
+일반 명사 '곡', '음악', '느낌', 수량, 막연한 수식어를 별도 조건으로 추가하지 마세요."""
+
+
+def label_key(text):
+    return unicodedata.normalize("NFC", text.strip()).casefold()
+
+
+LABEL_NAMES = {label_key(row["label"]): row["id"] for row in LABELS}
+LABEL_TERM = re.compile("|".join(re.escape(r["label"]) for r in sorted(LABELS, key=lambda r: -len(r["label"]))),
+                        re.IGNORECASE)
+TIME_TERMS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] in {"시간대", "계절"})
+ACTIVITY_TERMS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] == "활동")
+TIMED_ACTIVITY = re.compile(rf"(?<!\w)({TIME_TERMS})에(?:는)?\s+({ACTIVITY_TERMS})(?:을|를)?\s*"
+                            r"(?:할|갈|하는|가는)\s*때(?!문)")
+
+
+def independent_terms(keyword):
+    """Split only a complete sequence of display names, preserving multiword names."""
+    if label_key(keyword) in LABEL_NAMES:
+        return [keyword]
+    terms = list(LABEL_TERM.finditer(keyword))
+    if len(terms) < 2 or terms[0].start() != 0 or terms[-1].end() != len(keyword):
+        return [keyword]
+    gaps = (keyword[a.end():b.start()] for a, b in zip(terms, terms[1:]))
+    if not all(re.fullmatch(r"(?:\s+|\s*[·,]\s*)", gap) for gap in gaps):
+        return [keyword]
+    return [term.group() for term in terms]
+
+
+def grounded_keyword(sentence, item):
+    evidence = item["evidence"].strip()
+    keyword = item["keyword"].strip()
+    if not evidence or not keyword or evidence not in sentence:
+        return None
+    if keyword in evidence:
+        return keyword
+    # Accept a small spelling correction only on the quoted expression itself.
+    a, b = (unicodedata.normalize("NFD", x) for x in (evidence, keyword))
+    if len(evidence) >= 2 and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) <= 1:
+        return keyword
+    return evidence
+
+
+def is_request_condition(match, sentence, excluded_spans):
+    if re.fullmatch(r"(?:곡|노래|음악|플리|플레이리스트|추천)(?:들)?(?:만|을|를|으로|로)?", match["keyword"]):
+        return False
+    for occurrence in re.finditer(re.escape(match["evidence"].strip()), sentence):
+        if not any(lo <= occurrence.start() and occurrence.end() <= hi for lo, hi in excluded_spans):
+            return True
+    return False
+
+
+def keyword_model():
+    return os.getenv("OPENAI_KEYWORD_MODEL") or "gpt-4o-mini-2024-07-18"
+
+
+class EmbeddingUnavailable(RuntimeError):
+    pass
+
+
+class KeywordMatcher:
+    def __init__(self):
+        import torch
+        from huggingface_hub import snapshot_download
+        from huggingface_hub.errors import LocalEntryNotFoundError
+        from transformers import AutoTokenizer, AutoModel
+
+        torch.set_num_threads(4)
+        try:
+            source = snapshot_download(REPO, revision=REVISION, local_files_only=True)
+        except LocalEntryNotFoundError:
+            source = snapshot_download(REPO, revision=REVISION, token=False, allow_patterns=[
+                "model.safetensors", "config.json", "tokenizer*.json", "special_tokens_map.json", "vocab.txt"])
+        self.tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=True)
+        self.encoder = AutoModel.from_pretrained(source, local_files_only=True).to("cpu").eval()
+        docs = [f"{r['label']} ({r['dimension']}). {r['definition']}. 관련 표현: {', '.join(r['source_tags'])}"
+                for r in LABELS]
+        self.vectors = torch.cat([self.encode(docs[i:i + 8]) for i in range(0, len(docs), 8)])
+
+    def encode(self, texts):
+        import torch
+        with torch.inference_mode():
+            tokens = self.tokenizer(texts, return_tensors="pt", padding=True, truncation=True, max_length=128)
+            vectors = self.encoder(**tokens).last_hidden_state[:, 0]
+            return torch.nn.functional.normalize(vectors, dim=1)
+
+    def match(self, keyword):
+        scores = self.vectors @ self.encode([keyword])[0]
+        index = int(scores.argmax())
+        return LABELS[index]["id"], float(scores[index])
+
+
+_matcher = None
+_lock = Lock()
+
+
+def get_matcher():
+    global _matcher
+    with _lock:
+        if _matcher is None:
+            try:
+                _matcher = KeywordMatcher()
+            except (ImportError, OSError, RuntimeError) as exc:
+                raise EmbeddingUnavailable("KoSimCSE를 불러오지 못했습니다. 백엔드 의존성과 모델 캐시를 확인하세요.") from exc
+        return _matcher
+
+
+def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=True, expand_prompt=False,
+                     distinguish_titles=True, report_unsupported=False):
+    instructions = SPLIT_EXTRACT if expand_prompt else EXTRACT
+    schema = EVIDENCE_ITEM
+    if distinguish_titles:
+        instructions, schema = TITLE_AWARE_EXTRACT, SCOPED_ITEM
+    if report_unsupported:
+        instructions, schema = REQUEST_EXTRACT, REQUEST_ITEM
+    items = request_items(key, keyword_model(), instructions, sentence, "keywords", schema, calls)
+    accepted = set()
+    pending = []
+    matches = []
+    seen = set()
+    discarded = []
+    titles = []
+    unsupported = []
+    for item in items:
+        if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ("keyword", "evidence")):
+            raise ValueError("잘못된 키워드 근거 형식")
+        keyword = grounded_keyword(sentence, item)
+        if keyword is None:
+            discarded.append(item)
+            continue
+        if report_unsupported and item.get("role") in {"title", "unsupported"}:
+            unsupported.append(item["evidence"].strip())
+            if item["role"] == "title":
+                titles.append(dict(keyword=keyword, evidence=item["evidence"]))
+            continue
+        if distinguish_titles:
+            if item.get("role") == "title":
+                titles.append(dict(keyword=keyword, evidence=item["evidence"]))
+                continue
+            if item.get("role") != "intent":
+                raise ValueError("잘못된 키워드 용도")
+        terms = independent_terms(keyword) if split_conditions else [keyword]
+        if distinguish_titles:
+            # A quoted title never reaches this point. Require the selected activity
+            # and its time to belong to the same explicit listening construction.
+            for phrase in TIMED_ACTIVITY.finditer(item["evidence"]):
+                when, activity = phrase.groups()
+                if activity in terms:
+                    terms = [*terms, when]
+                elif keyword == phrase.group():
+                    terms = [when, activity]
+        for term in terms:
+            matches.append(dict(keyword=term, evidence=item["evidence"]))
+    if report_unsupported:
+        # A literal may also occur independently ("제목에 밤, 실제로 밤에 들을 곡").
+        # Only keep an intent if its evidence occurs outside the excluded clauses.
+        spans = [m.span() for clause in set(unsupported) for m in re.finditer(re.escape(clause), sentence)]
+        matches = [m for m in matches if is_request_condition(m, sentence, spans)]
+    unique_matches = []
+    for match in matches:
+        if match["keyword"] not in seen:
+            unique_matches.append(match)
+            seen.add(match["keyword"])
+    matches = unique_matches
+    for match in matches:
+        keyword = match["keyword"]
+        label_id = LABEL_NAMES.get(label_key(keyword))
+        score = None
+        route = "exact"
+        if label_id is None:
+            label_id, score = get_matcher().match(keyword)
+            route = "embedding" if score >= THRESHOLD else "pending"
+        if route == "pending":
+            pending.append(keyword)
+        else:
+            accepted.add(label_id)
+        match.update(best=label_id, score=score, route=route)
+    # Keep literal title text out of the judge's context, even in mixed requests.
+    context = "\n".join(match["keyword"] for match in matches) if titles or unsupported else sentence
+    resolved = set()
+    if pending and report_unsupported:
+        groups = classify_sentence(context, LABELS, key, pending=pending, calls=calls, by_keyword=True)
+        for keyword, ids in groups.items():
+            if ids:
+                resolved.update(ids)
+            else:
+                unsupported.append(keyword)
+    elif pending:
+        resolved = classify_sentence(context, LABELS, key, pending=pending, calls=calls)
+    if trace is not None:
+        trace.update(matches=matches, pending=pending, resolved=sorted(resolved), discarded=discarded)
+        if distinguish_titles:
+            trace["titles"] = titles
+        if report_unsupported:
+            trace["unsupported"] = list(dict.fromkeys(unsupported))
+    return accepted | resolved
