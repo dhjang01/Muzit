@@ -1,0 +1,62 @@
+name: team5-music
+services:
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${TEAM5_BIND_ADDRESS:-127.0.0.1}:8501:8501"
+    environment:
+      API_BASE_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DB_HOST: db
+      DB_NAME: music_rec_db
+      DB_USER: team5
+      DB_PASSWORD: ${TEAM5_DB_PASSWORD:?Set the deployment database password}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      YOUTUBE_REDIRECT_URI: ${YOUTUBE_REDIRECT_URI:-http://localhost:8000/auth/youtube/callback}
+      YOUTUBE_CLIENT_FILE: /run/team5-oauth/client_secret.json
+    volumes:
+      - token-key:/root/.team5-playlist
+      - model-cache:/root/.cache/huggingface
+      - ${TEAM5_OAUTH_DIR:-./deploy-oauth}:/run/team5-oauth:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5).read()"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, database]
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: music_rec_db
+      MYSQL_USER: team5
+      MYSQL_PASSWORD: ${TEAM5_DB_PASSWORD:?Set the deployment database password}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+networks:
+  database:
+    internal: true
+volumes:
+  mysql-data:
+  token-key:
+  model-cache:

@@ -1,0 +1,17 @@
+**
+!requirements.txt
+!main.py
+!database.py
+!models.py
+!token_crypto.py
+!storage_upgrade.py
+!team5_session.py
+!routers/
+!routers/*.py
+!services/
+!services/*.py
+!services/songs.json
+!services/legacy_song_metadata.json.gz
+!services/taste_catalog.json
+!services/melon_label_dictionary.json
+!services/youtube_config.json

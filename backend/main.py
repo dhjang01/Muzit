@@ -1,0 +1,33 @@
+from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+from sqlalchemy import text
+
+from database import engine, get_db, SessionLocal
+from storage_upgrade import upgrade_tokens
+import models
+from routers import recommendations, exports, preferences, report
+
+models.Base.metadata.create_all(bind=engine)
+upgrade_tokens(SessionLocal)
+
+app = FastAPI(title="Team 5 통합 백엔드 서버")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(recommendations.router)
+app.include_router(exports.router)
+app.include_router(preferences.router)
+app.include_router(report.router)
+
+@app.get("/health")
+@app.get("/")
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "message": "Team 5 통합 백엔드 및 MySQL DB 정상 작동 중!"}
