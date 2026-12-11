@@ -39,16 +39,14 @@ export default function PlaylistDetail() {
   useEffect(() => {
     if (!playlist) return;
     let alive = true;
+    setLoadState('loading');
     getSavedPlaylists()
       .then((list) => {
         if (!alive) return;
         const target = listId(playlist.youtubeUrl);
-
-        // console.log('[PlaylistDetail] target:', target, 'playlist:', playlist);
-        // console.log('[PlaylistDetail] saved list:', list);
-
         const found = (list || []).find((e) => listId(e.url) === target);
         if (!found) {
+          setEntry(null);
           setLoadState('unavailable');
           return;
         }
@@ -80,7 +78,7 @@ export default function PlaylistDetail() {
     updatePlaylist(id, { rating, review }); // 화면용 로컬 저장 (한줄평은 서버에 보내지 않음)
 
     if (!entry) {
-      setError('YouTube에 로그인한 상태에서 저장한 플레이리스트만 추천에 반영돼요.');
+      setError('현재 연결된 YouTube 계정으로 저장한 플레이리스트만 추천에 반영돼요.');
       return;
     }
     if (rating < 1) {
@@ -106,6 +104,7 @@ export default function PlaylistDetail() {
 
   const tracks = entry ? entry.tracks : playlist.tracks;
   const canRate = loadState === 'ready';
+  const hasContext = !!entry?.has_context_tags;
 
   return (
     <div className="page wide">
@@ -141,11 +140,6 @@ export default function PlaylistDetail() {
               value={review}
               onChange={(e) => setReview(e.target.value)}
             />
-            {loadState === 'unavailable' && (
-              <p className="fb-note">
-                YouTube 로그인 후 저장한 플레이리스트만 곡별 평가가 추천에 반영돼요.
-              </p>
-            )}
             {error && <p className="fb-error">{error}</p>}
             <div className="end">
               <button className="btn primary" onClick={saveReview} disabled={saving}>
@@ -163,6 +157,19 @@ export default function PlaylistDetail() {
               유튜브에서 듣기 <ExternalLink size={14} />
             </a>
           </div>
+
+          {/* [변경] 곡 평가 안내를 곡 목록 쪽으로 이동 */}
+          {loadState === 'unavailable' && (
+            <p className="fb-note">
+              현재 연결된 YouTube 계정으로 저장한 플레이리스트가 아니라서 곡별 평가를 할 수 없어요.<br />
+              (계정을 다시 연결하면 이전 플레이리스트는 평가 대상에서 빠져요.)
+            </p>
+          )}
+          {canRate && !hasContext && (
+            <p className="fb-note">
+              이 플레이리스트는 활동·분위기 조건이 반영되지 않아서 '곡이 싫어요' 평가만 할 수 있어요.
+            </p>
+          )}
 
           <table className="track-table">
             <thead>
@@ -193,16 +200,19 @@ export default function PlaylistDetail() {
                           >
                             <ThumbsDown size={14} /> 곡이 싫어요
                           </button>
-                          {entry.has_context_tags && (
-                            <button
-                              type="button"
-                              className={`fb-btn ${mark === 'context' ? 'on-context' : ''}`}
-                              onClick={() => toggleMark(songId, 'context')}
-                              title="곡은 괜찮지만 이 상황·분위기엔 안 맞아요"
-                            >
-                              분위기엔 안 맞아요
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className={`fb-btn ${mark === 'context' ? 'on-context' : ''}`}
+                            onClick={() => hasContext && toggleMark(songId, 'context')}
+                            disabled={!hasContext}
+                            title={
+                              hasContext
+                                ? '곡은 괜찮지만 이 상황·분위기엔 안 맞아요'
+                                : '추천에 반영된 상황·분위기 태그가 없는 플레이리스트라 사용할 수 없어요'
+                            }
+                          >
+                            분위기엔 안 맞아요
+                          </button>
                         </div>
                       </td>
                     )}

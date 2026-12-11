@@ -179,7 +179,7 @@ img.thumb { object-fit: cover; }
 .detail-left { display: flex; flex-direction: column; gap: 24px; }
 .detail-cover { width: 100%; max-width: 300px; }   /* 앨범 커버 사이즈 */
 .detail-title { font-size: 2.4rem; }
-.detail-meta { margin-top: 6px; display: flex; align-items: center; justify-content: space-between; }
+.detail-meta { margin-top: 15px;margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; }
 .yt-link {
   display: inline-flex; align-items: center; gap: 6px;
   color: var(--text); font-weight: 600; text-decoration: none;
