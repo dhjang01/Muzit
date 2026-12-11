@@ -75,7 +75,6 @@ export default function PlaylistDetail() {
 
   const saveReview = async () => {
     setError('');
-    updatePlaylist(id, { rating, review }); // 화면용 로컬 저장 (한줄평은 서버에 보내지 않음)
 
     if (!entry) {
       setError('현재 연결된 YouTube 계정으로 저장한 플레이리스트만 추천에 반영돼요.');
@@ -93,6 +92,7 @@ export default function PlaylistDetail() {
         reason,
       }));
       await savePlaylistFeedback(entry.review_id, rating, dislikes);
+      updatePlaylist(id, { rating, review });
       setSavedMsg(true);
       setTimeout(() => setSavedMsg(false), 1500);
     } catch (e) {
@@ -167,7 +167,7 @@ export default function PlaylistDetail() {
           )}
           {canRate && !hasContext && (
             <p className="fb-note">
-              이 플레이리스트는 활동·분위기 조건이 반영되지 않아서 '곡이 싫어요' 평가만 할 수 있어요.
+              이 플레이리스트는 활동·분위기 조건이 반영되지 않아서 '곡이 마음에 들지 않아요' 평가만 할 수 있어요.
             </p>
           )}
 
@@ -196,9 +196,9 @@ export default function PlaylistDetail() {
                             type="button"
                             className={`fb-btn ${mark === 'song' ? 'on-song' : ''}`}
                             onClick={() => toggleMark(songId, 'song')}
-                            title="이 곡 자체가 싫어요 (앞으로 추천에서 제외)"
+                            title="곡이 마음에 들지 않아요 (앞으로 추천에서 제외)"
                           >
-                            <ThumbsDown size={14} /> 곡이 싫어요
+                            <ThumbsDown size={14} /> 곡이 마음에 들지 않아요
                           </button>
                           <button
                             type="button"

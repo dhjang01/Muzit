@@ -1,11 +1,38 @@
 import os
+from functools import lru_cache
 
 import requests
 from fastapi import HTTPException
 
-from services.melon_classifier import LABELS
+from services.melon_classifier import LABELS, judge_model, request_array
 from services.label_pipeline import analyze_sentence, EmbeddingUnavailable
 from services.recommender import ACTIVITY_LABELS, MOOD_LABELS, resolve_conditions
+
+
+@lru_cache(maxsize=1)
+def label_catalog():
+    unmatched = set(resolve_conditions(None, None, [row["id"] for row in LABELS])[2])
+    return [
+        {key: row[key] for key in ("id", "label", "dimension")} | {"applicable": row["label"] not in unmatched}
+        for row in LABELS
+    ]
+
+
+def alternative_labels(brief, api_key):
+    options = {row["id"]: row for row in label_catalog() if row["applicable"]}
+    menu = "\n".join(f"{key}: {row['label']} ({row['dimension']})" for key, row in options.items())
+    instructions = (
+        "직접 적용할 조건을 찾지 못해 사용자가 고를 음악 선택지를 제안합니다. "
+        "아래에서 서로 다른 방향의 ID 세 개를 고르세요. 분위기를 우선하고 어울리는 장르도 제안할 수 있습니다. "
+        "사용자가 배제한 분위기나 장르는 제안하지 마세요. 가능한 선택지가 적으면 더 적게 반환하세요. "
+        "사용자가 말하지 않은 활동을 추정하지 마세요. 이 선택지는 확정 라벨이 아닙니다.\n" + menu
+    )
+    try:
+        ids = request_array(api_key, judge_model(), instructions, brief, "alternatives", list(options))
+    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
+        # Manual selection remains available if the optional model call fails.
+        return []
+    return [options[key] for key in ids[:3]]
 
 
 def analyze_brief(brief: str):
@@ -33,9 +60,11 @@ def analyze_brief(brief: str):
 
     labels = [{"id": row["id"], "label": row["label"]} for row in LABELS if row["id"] in ids]
     unmatched = resolve_conditions(None, None, [row["id"] for row in labels])[2] if labels else []
+    applicable = [row["id"] for row in labels if row["label"] not in unmatched]
     return {
         "labels": labels,
-        "applicable_label_ids": [row["id"] for row in labels if row["label"] not in unmatched],
+        "applicable_label_ids": applicable,
+        "alternatives": [] if applicable else alternative_labels(brief, api_key),
         "unsupported_conditions": list(dict.fromkeys([*trace["unsupported"], *unmatched])),
         "activity_label": next((name for key, name in ACTIVITY_LABELS.items() if key in ids), None),
         "mood_label": next((name for key, name in MOOD_LABELS.items() if key in ids), None),

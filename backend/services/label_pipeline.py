@@ -43,6 +43,9 @@ title에는 명시적인 제목 검색 조건을, unsupported에는 그 밖의 �
 다른 조건을 수식하는 말과 실제 선곡 조건을 구별하세요. 곡명이나 가사에만 등장한 단어는 intent가 아닙니다.
 문장 끝에 장르만 단독으로 나와도 남은 요청의 핵심입니다. '출근할 때 들을 록'은 '출근'과 '록' 두 항목입니다.
 단독으로 쓰인 '곡', '음악', '노래', '추천', '플레이리스트'는 조건이 아닙니다.
+'듣기 좋은', '듣고 싶은', '들을 만한 노래' 같은 일반 표현은 intent와 unsupported 모두에서 생략하세요.
+단, '퇴근길에 들을 신나는 노래'에서 '퇴근길'과 '신나는'은 각각 독립된 intent입니다.
+음악의 분위기를 나타내는 형용사는 일반 명사와 분리하여 원문 그대로 추출하세요.
 title과 unsupported의 evidence에는 조건의 종류와 대상이 보이는 가장 짧은 원문 구절을 복사하세요.
 수식받는 장르·분위기를 그 구절에 섞지 마세요. '제목에 바다가 들어간 재즈'는 title('제목에 바다가 들어간')과
 intent('재즈')입니다. '가사에 재즈가 나오는 곡'은 unsupported 하나입니다. '3분 이내의 차분한 곡'은
@@ -70,6 +73,10 @@ TIME_TERMS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] in
 ACTIVITY_TERMS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] == "활동")
 TIMED_ACTIVITY = re.compile(rf"(?<!\w)({TIME_TERMS})에(?:는)?\s+({ACTIVITY_TERMS})(?:을|를)?\s*"
                             r"(?:할|갈|하는|가는)\s*때(?!문)")
+# Only recover an explicitly requested mood at the end of a listening request.
+# The narrow ending excludes quoted titles, negations and incidental mentions.
+LISTENING_MOOD = re.compile(r"들을\s+(신나는|차분한|슬픈)\s*(?:노래|곡|음악)"
+                           r"(?:를|을)?(?:\s*(?:추천해\s*줘|부탁해))?[.!?\s]*$")
 
 
 def independent_terms(keyword):
@@ -99,9 +106,20 @@ def grounded_keyword(sentence, item):
     return evidence
 
 
+_MUSIC_NOUN = r"(?:곡|노래|음악|플레이리스트|플리)(?:들)?(?:만|을|를|으로|로)?"
+_LISTENING_PHRASE = r"(?:듣기\s*좋은|듣고\s*싶은|들을\s*만한|듣기|들을)"
+_REQUEST_ENDING = r"(?:추천(?:해\s*(?:줘|주세요))?|부탁해(?:요)?)"
+_FILLER_SUFFIX = re.compile(
+    rf"(?<!\S)(?:{_LISTENING_PHRASE}(?:\s*{_MUSIC_NOUN})?|{_MUSIC_NOUN})"
+    rf"(?:\s*{_REQUEST_ENDING})?$|(?<!\S){_REQUEST_ENDING}$"
+)
+
+
+def condition_text(text):
+    return _FILLER_SUFFIX.sub("", text.strip().rstrip(".!?…").rstrip()).strip()
+
+
 def is_request_condition(match, sentence, excluded_spans):
-    if re.fullmatch(r"(?:곡|노래|음악|플리|플레이리스트|추천)(?:들)?(?:만|을|를|으로|로)?", match["keyword"]):
-        return False
     for occurrence in re.finditer(re.escape(match["evidence"].strip()), sentence):
         if not any(lo <= occurrence.start() and occurrence.end() <= hi for lo, hi in excluded_spans):
             return True
@@ -179,6 +197,7 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
     discarded = []
     titles = []
     unsupported = []
+    listening_mood = LISTENING_MOOD.search(sentence) if report_unsupported else None
     for item in items:
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ("keyword", "evidence")):
             raise ValueError("잘못된 키워드 근거 형식")
@@ -186,8 +205,25 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         if keyword is None:
             discarded.append(item)
             continue
+        evidence = item["evidence"].strip()
+        condition = condition_text(evidence)
+        if not condition:
+            continue
+        if item.get("role", "intent") == "intent":
+            keyword = condition_text(keyword)
+            if not keyword:
+                continue
+        if listening_mood and item.get("role") != "title":
+            # The extractor can mark the whole phrase "신나는 노래" unsupported.
+            # Only repair that literal listening construction, never metadata.
+            phrase = sentence[listening_mood.start(1):].strip()
+            evidence = item["evidence"].strip()
+            if (evidence.startswith(listening_mood[1]) and phrase.startswith(evidence)
+                    and not re.search(r"제목|가사|곡명|라는\s*말", sentence[:listening_mood.start()])):
+                matches.append(dict(keyword=listening_mood[1], evidence=evidence))
+                continue
         if report_unsupported and item.get("role") in {"title", "unsupported"}:
-            unsupported.append(item["evidence"].strip())
+            unsupported.append(evidence if item["role"] == "title" else condition)
             if item["role"] == "title":
                 titles.append(dict(keyword=keyword, evidence=item["evidence"]))
             continue
@@ -213,6 +249,9 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         # A literal may also occur independently ("제목에 밤, 실제로 밤에 들을 곡").
         # Only keep an intent if its evidence occurs outside the excluded clauses.
         spans = [m.span() for clause in set(unsupported) for m in re.finditer(re.escape(clause), sentence)]
+        mood = listening_mood
+        if mood and not any(lo < mood.end(1) and mood.start(1) < hi for lo, hi in spans):
+            matches.append(dict(keyword=mood[1], evidence=mood.group().strip()))
         matches = [m for m in matches if is_request_condition(m, sentence, spans)]
     unique_matches = []
     for match in matches:

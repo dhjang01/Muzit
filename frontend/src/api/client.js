@@ -73,6 +73,10 @@ async function request(path, options = {}) {
 
 
 // 자연어 문장으로 추천 라벨 분석
+export function getLabelCatalog() {
+  return request('/recommendations/labels');
+}
+
 export function analyzeLabels(text) {
   return request('/recommendations/labels', {
     method: 'POST',

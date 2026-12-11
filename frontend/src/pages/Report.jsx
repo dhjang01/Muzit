@@ -109,7 +109,7 @@ export default function Report() {
             </div>
 
             <div className="card">
-              <h3>선호 아티스트 TOP 5</h3>
+              <h3>{report.total_saved_songs > 0 ? '저장한 곡의 아티스트' : '자주 추천된 아티스트'} TOP 5</h3>
               {topArtists.length === 0 ? (
                 <p className="muted">아직 데이터가 없어요.</p>
               ) : (

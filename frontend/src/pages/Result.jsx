@@ -20,6 +20,10 @@ const flip = (setter, id) =>
 
 export default function Result() {
   const { id } = useParams();
+  return <RecommendationResult key={id} id={id} />;
+}
+
+function RecommendationResult({ id }) {
   const navigate = useNavigate();
   const { results, updateResult, addPlaylist } = useApp();
   const result = results.find((r) => r.id === id);
@@ -101,6 +105,12 @@ export default function Result() {
       }));
 
       updateResult(id, {
+        previous: {
+          tracks: result.tracks,
+          backendRecommendationId: result.backendRecommendationId || id,
+          pinned: [...pinned],
+          selected: [...selected],
+        },
         backendRecommendationId: response.recommendation_id,
         tracks: next,
       });
@@ -154,6 +164,18 @@ export default function Result() {
         coverVariant="center" 
         title={result.title}
         actions={
+          <>
+          {result.previous && <button className="btn" disabled={regenerating} onClick={() => {
+            const previous = result.previous;
+            updateResult(id, {
+              tracks: previous.tracks,
+              backendRecommendationId: previous.backendRecommendationId,
+              previous: null,
+            });
+            setPinned(new Set(previous.pinned));
+            setSelected(new Set(previous.selected));
+            setPlayingId(null);
+          }}>이전 결과로 되돌리기</button>}
           <button
             className="btn regen-btn"   // 수정
             onClick={regenerate}
@@ -163,6 +185,7 @@ export default function Result() {
             <RefreshCw size={16} />
             {regenerating ? '재생성 중...' : '결과 재생성'}
           </button>
+          </>
         }
       />
 

@@ -6,7 +6,7 @@ import models
 from services.recommender import engine, recommend, resolve_conditions, RecommendationError
 from routers.exports import connected_preview_owner
 from typing import Literal
-from services.playlist_labels import analyze_brief
+from services.playlist_labels import analyze_brief, label_catalog
 from team5_session import require_test_session
 from routers.preferences import read_profile
 
@@ -15,6 +15,11 @@ router = APIRouter(tags=["Recommendations"])
 
 class PlaylistBrief(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+
+
+@router.get("/recommendations/labels", dependencies=[Depends(require_test_session)])
+def list_labels():
+    return label_catalog()
 
 
 @router.post("/recommendations/labels", dependencies=[Depends(require_test_session)])

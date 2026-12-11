@@ -1,9 +1,9 @@
 // 노래 추천 받기
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Play, ArrowUp, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Play, ArrowUp, Loader2, ChevronUp, ChevronDown, TriangleAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
-import { analyzeLabels, getRecommendations } from '../api/client.js';
+import { analyzeLabels, getLabelCatalog, getRecommendations } from '../api/client.js';
 
 
 const SITUATIONS = [
@@ -19,20 +19,23 @@ const MOODS = [
   { label: '차분한', value: 'calm' },
 ];
 
-// 해시태그 칩 그룹 (단일 선택, 다시 누르면 해제)
-function TagGroup({ title, options, selected, onSelect }) {
+const basicTags = [...SITUATIONS, ...MOODS].map(({ label, value }) => ({ label, id: value }));
+
+function TagGroup({ title, options, selectedIds, onSelect }) {
   return (
     <div className="tag-group">
       <h3 className="tag-group-title">{title}</h3>
       <div className="tags">
         {options.map((option) => {
-          const isSelected = selected === option.value;
+          const isSelected = selectedIds.includes(option.id);
           return (
             <button
-              key={option.value}
+              key={option.id}
               type="button"
               className={'tag' + (isSelected ? ' on' : '')}
-              onClick={() => onSelect(isSelected ? null : option.value)}
+              disabled={option.applicable === false}
+              aria-pressed={isSelected}
+              onClick={() => onSelect(option)}
             >
               #{option.label}
             </button>
@@ -59,8 +62,20 @@ export default function Recommend() {
 
   const [prompt, setPrompt] = useState('');
   const [count, setCount] = useState(10);
-  const [activity, setActivity] = useState(null);
-  const [mood, setMood] = useState(null);
+  const [manual, setManual] = useState([]);
+  const [alternatives, setAlternatives] = useState([]);
+  const [expanded, setExpanded] = useState(false);
+  const [catalog, setCatalog] = useState(null);
+  const [catalogError, setCatalogError] = useState('');
+
+  useEffect(() => {
+    if (!expanded || catalog) return;
+    let active = true;
+    setCatalogError('');
+    getLabelCatalog().then(rows => { if (active) setCatalog(rows); })
+      .catch(err => { if (active) setCatalogError(err.message); });
+    return () => { active = false; };
+  }, [expanded, catalog]);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [suggested, setSuggested] = useState([]);   // AI가 분석한 태그
@@ -70,6 +85,21 @@ export default function Recommend() {
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
   const promptRef = useRef(null);
+  const analysisVersion = useRef(0);
+  const [analyzedText, setAnalyzedText] = useState(null);
+  const [unsupported, setUnsupported] = useState([]);
+
+  function editPrompt(value) {
+    analysisVersion.current += 1;
+    setPrompt(value);
+    setAnalyzedText(null);
+    setAnalyzing(false);
+    setSuggested([]);
+    setAlternatives([]);
+    setPickedIds([]);
+    setUnsupported([]);
+    setError('');
+  }
 
 // 내용에 맞춰 입력칸 높이 조절
 useEffect(() => {
@@ -81,32 +111,52 @@ useEffect(() => {
 }, [prompt]);
 
   const hasText = prompt.trim().length > 0;
-  const canSubmit = hasText || activity || mood || pickedIds.length > 0;
+  const selectedAi = suggested.filter(row => pickedIds.includes(row.id));
+  const selected = [...new Map([...manual, ...selectedAi].map(row => [row.id, row])).values()];
+  const selectedIds = selected.map(row => row.id);
+  const hasSelection = selected.length > 0;
+  const extraGroups = {};
+  for (const row of catalog ?? []) {
+    if (!basicTags.some(basic => basic.id === row.id)) (extraGroups[row.dimension] ??= []).push(row);
+  }
+  const canSubmit = hasSelection && (!hasText || analyzedText === prompt.trim()) && !analyzing;
   const countError = count !== '' && Number(count) < 1;
 
-  const togglePicked = (tagId) =>
-    setPickedIds((prev) =>
-      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
-    );
+  function toggleTag(row) {
+    if (selectedIds.includes(row.id)) {
+      setManual(prev => prev.filter(item => item.id !== row.id));
+      setPickedIds(prev => prev.filter(id => id !== row.id));
+      return;
+    }
+    const peers = [SITUATIONS, MOODS].find(group => group.some(item => item.value === row.id));
+    const keep = id => !peers?.some(peer => peer.value === id);
+    const fromAnalysis = suggested.some(tag => tag.id === row.id);
+    setManual(prev => [...prev.filter(item => keep(item.id)), ...(fromAnalysis ? [] : [row])]);
+    setPickedIds(prev => [...prev.filter(keep), ...(fromAnalysis ? [row.id] : [])]);
+  }
 
   // ---------- AI 태그 분석 ----------
   const analyze = async () => {
     if (!prompt.trim() || analyzing) return;
+    const version = ++analysisVersion.current;
+    setAnalyzedText(null);
     setAnalyzing(true);
     setError('');
     try {
       const response = await analyzeLabels(prompt.trim());
-      const items = toLabelItems(response);
+      if (version !== analysisVersion.current) return;
+      const items = toLabelItems(response).filter(item => response.applicable_label_ids.includes(item.id));
+      setUnsupported(response.unsupported_conditions);
+      setAlternatives(response.alternatives ?? []);
+      setAnalyzedText(prompt.trim());
       setSuggested(items);
       setPickedIds(items.map((item) => item.id));
-      if (items.length === 0) {
-        setError('일치하는 태그를 찾지 못했어요. 다른 표현으로 써보세요.');
-      }
     } catch (e) {
+      if (version !== analysisVersion.current) return;
       console.error('태그 분석 실패:', e);
       setError(e.message || '태그 분석에 실패했습니다.');
     } finally {
-      setAnalyzing(false);
+      if (version === analysisVersion.current) setAnalyzing(false);
     }
   };
 
@@ -121,26 +171,21 @@ useEffect(() => {
     try {
       const result = await getRecommendations({
         favorite_song_ids: [],
-        activity,
-        mood,
+        activity: SITUATIONS.find(item => selectedIds.includes(item.value))?.value,
+        mood: MOODS.find(item => selectedIds.includes(item.value))?.value,
         favorite_mode: 'mix',
-        label_ids: pickedIds,
+        label_ids: selectedIds,
         limit: n,
       });
 
       const id = result.recommendation_id;
 
       // 선택값 → 표시용 라벨
-      const activityLabel = SITUATIONS.find((item) => item.value === activity)?.label;
-      const moodLabel = MOODS.find((item) => item.value === mood)?.label;
-      const selectedAiLabels = suggested
-        .filter((item) => pickedIds.includes(item.id))
-        .map((item) => item.label);
-
-      const selectedLabels = [activityLabel, moodLabel, ...selectedAiLabels].filter(Boolean);
+      const selectedLabels = selected.map(row => row.label);
+      const selectedAiLabels = selectedAi.map(row => row.label);
 
       // 제목: 입력한 프롬프트 > 선택한 태그 > 기본값
-      const title = prompt.trim()
+      const title = prompt.trim() && !unsupported.length && pickedIds.length
         ? prompt.trim()
         : selectedLabels.length > 0
           ? selectedLabels.join(' · ')
@@ -152,7 +197,7 @@ useEffect(() => {
         title,
         prompt,
         tags: selectedLabels,
-        labels: [activityLabel, moodLabel].filter(Boolean),
+        labels: manual.filter(row => !pickedIds.includes(row.id)).map(row => row.label),
         aiLabels: selectedAiLabels,
         count: n,
         tracks: result.tracks.map((t) => ({
@@ -229,7 +274,7 @@ const numericCount = count === '' ? 10 : Number(count);
             rows={1}
             placeholder="예) 잠자기 전 듣기 좋은 잔잔한 노래"
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onChange={(e) => editPrompt(e.target.value)}
             onKeyDown={handlePromptKeyDown}
           />
           <button
@@ -244,6 +289,26 @@ const numericCount = count === '' ? 10 : Number(count);
           </button>
         </div>
         {/* <p className="prompt-hint muted">Enter로 태그 분석 · Shift+Enter로 줄바꿈</p> */}
+        {analyzedText !== null && (unsupported.length > 0 || !suggested.length) && (
+          <div className="prompt-notice" role="status">
+            {unsupported.length > 0 && (
+              <p className="prompt-warning">
+                <TriangleAlert size={20} aria-hidden="true" />
+                <span>다음 조건은 적용할 수 없어요: {unsupported.join(' · ')}</span>
+              </p>
+            )}
+            {!suggested.length ? (
+              <TagGroup title="어떤 느낌의 음악을 듣고 싶으세요?"
+                options={alternatives.length ? alternatives : basicTags.slice(SITUATIONS.length)}
+                selectedIds={selectedIds} onSelect={toggleTag} />
+            ) : hasSelection && <p>선택한 태그만으로 추천받을까요?</p>}
+            <button type="button" className="btn accent" onClick={() => {
+              editPrompt('');
+              promptRef.current?.focus();
+            }}>다시 입력</button>
+          </div>
+        )}
+        {hasText && analyzedText === null && !analyzing && !error && <p>화살표나 Enter를 눌러 태그를 먼저 분석해 주세요.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {suggested.length > 0 && (
           <div className="ai-tags">
@@ -256,8 +321,9 @@ const numericCount = count === '' ? 10 : Number(count);
                 <button
                   key={tag.id}
                   type="button"
-                  className={'tag' + (pickedIds.includes(tag.id) ? ' on' : '')}
-                  onClick={() => togglePicked(tag.id)}
+                  className={'tag' + (selectedIds.includes(tag.id) ? ' on' : '')}
+                  aria-pressed={selectedIds.includes(tag.id)}
+                  onClick={() => toggleTag(tag)}
                 >
                   #{tag.label}
                 </button>
@@ -269,8 +335,24 @@ const numericCount = count === '' ? 10 : Number(count);
 
       {/* Section 3: 태그 선택 */}
       <section className="section">
-        <TagGroup title="상황" options={SITUATIONS} selected={activity} onSelect={setActivity} />
-        <TagGroup title="분위기" options={MOODS} selected={mood} onSelect={setMood} />
+        <TagGroup title="상황" options={basicTags.slice(0, SITUATIONS.length)} selectedIds={selectedIds} onSelect={toggleTag} />
+        <TagGroup title="분위기" options={basicTags.slice(SITUATIONS.length)} selectedIds={selectedIds} onSelect={toggleTag} />
+        <button type="button" className="btn catalog-toggle" aria-expanded={expanded} aria-controls="label-catalog"
+          onClick={() => setExpanded(value => !value)}>
+          {expanded ? '라벨 접기' : '전체 라벨 더보기'} {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
+        <div id="label-catalog" hidden={!expanded}>
+          {catalogError ? <p role="alert">{catalogError}</p> : !catalog ? <p>라벨을 불러오는 중…</p> : <>
+            <p className="muted catalog-note">흐리게 표시된 라벨은 아직 추천에 적용할 곡 데이터가 없어요.</p>
+            {Object.entries(extraGroups).map(([dimension, rows]) => (
+              <TagGroup key={dimension} title={dimension} options={rows} selectedIds={selectedIds} onSelect={toggleTag} />
+            ))}
+          </>}
+        </div>
+        {!expanded && manual.some(row => !basicTags.some(tag => tag.id === row.id)) && (
+          <TagGroup title="선택한 추가 라벨" options={manual.filter(row => !basicTags.some(tag => tag.id === row.id))}
+            selectedIds={selectedIds} onSelect={toggleTag} />
+        )}
       </section>
 
       {/* Section 4 */}
@@ -321,7 +403,7 @@ const numericCount = count === '' ? 10 : Number(count);
               disabled={submitting || !canSubmit || countError}
           >
               <Play size={16} color="#fff" fill="#fff" aria-hidden="true" />
-              <span>{submitting ? '추천 중...' : '추천받기'}</span>
+              <span>{submitting ? '추천 중...' : unsupported.length && hasSelection ? '이대로 추천받기' : '추천받기'}</span>
           </button>
 
         </div>

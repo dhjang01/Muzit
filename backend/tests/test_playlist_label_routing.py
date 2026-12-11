@@ -12,11 +12,71 @@ from services.playlist_labels import analyze_brief
 
 
 class PlaylistLabelRoutingTests(unittest.TestCase):
+    def test_generic_listening_words_are_neither_embedded_nor_reported(self):
+        sentence = "똥 쌀 때 듣기 좋은 노래"
+        items = [
+            {"role": "intent", "keyword": "똥 쌀 때", "evidence": sentence},
+            {"role": "intent", "keyword": "듣기 좋은", "evidence": "듣기 좋은"},
+            {"role": "unsupported", "keyword": "노래", "evidence": "듣기 좋은 노래"},
+        ]
+        with patch.object(pipeline, "get_matcher") as embed, patch.object(
+            pipeline, "classify_sentence", return_value={"똥 쌀 때": []}
+        ) as judge:
+            embed.return_value.match.return_value = ("rain", 0.30)
+            response = self.analyze(sentence, items)
+        embed.return_value.match.assert_called_once_with("똥 쌀 때")
+        self.assertEqual(judge.call_args.kwargs["pending"], ["똥 쌀 때"])
+        self.assertEqual(response["labels"], [])
+        self.assertEqual(response["unsupported_conditions"], ["똥 쌀 때"])
+        self.assertEqual([row["id"] for row in response["alternatives"]], ["calm", "energetic", "jazz"])
+        self.assertEqual(response["applicable_label_ids"], [])
+
+    def test_generic_request_alone_and_explicit_mood(self):
+        with patch.object(pipeline, "get_matcher") as embed:
+            for phrase in ["노래", "듣기 좋은", "듣고 싶은 음악 추천해줘", "들을 만한 곡"]:
+                with self.subTest(phrase=phrase):
+                    response = self.analyze(phrase, [
+                        {"role": role, "keyword": phrase, "evidence": phrase}
+                        for role in ("intent", "unsupported")])
+                    self.assertEqual(response["labels"], [])
+                    self.assertEqual(response["unsupported_conditions"], [])
+            response = self.analyze("신나는 노래", [
+                {"role": "intent", "keyword": "신나는 노래", "evidence": "신나는 노래"}])
+        embed.assert_not_called()
+        self.assertEqual(response["applicable_label_ids"], ["energetic"])
+
+    def test_explicit_listening_mood_survives_incomplete_extraction(self):
+        items = [{"role": "intent", "keyword": "이동", "evidence": "이동"}]
+        response = self.analyze("이동 중에 들을 신나는 노래", items)
+        self.assertEqual(set(response["applicable_label_ids"]), {"commute", "energetic"})
+
+    def test_mood_in_excluded_request_is_not_recovered(self):
+        title = "제목에 있는 이동 중에 들을 신나는 노래"
+        response = self.analyze(title, [{"role": "title", "keyword": "신나는", "evidence": title}])
+        self.assertEqual(response["applicable_label_ids"], [])
+        self.assertEqual(response["unsupported_conditions"], [title])
+
+    def test_negated_mood_is_not_recovered(self):
+        response = self.analyze("이동 중에 들을 신나는 노래 말고", [
+            {"role": "intent", "keyword": "이동", "evidence": "이동"}])
+        self.assertEqual(response["applicable_label_ids"], ["commute"])
+
+    def test_misclassified_mood_phrase_is_not_reported_as_unsupported(self):
+        response = self.analyze("이동 중에 들을 신나는 노래", [
+            {"role": "intent", "keyword": "이동", "evidence": "이동"},
+            {"role": "unsupported", "keyword": "신나는 노래", "evidence": "신나는 노래"}])
+        self.assertEqual(set(response["applicable_label_ids"]), {"commute", "energetic"})
+        self.assertEqual(response["unsupported_conditions"], [])
+
     def analyze(self, sentence, items):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch.object(
             pipeline, "request_items", return_value=items
-        ) as extract:
+        ) as extract, patch("services.playlist_labels.request_array", return_value=["calm", "energetic", "jazz"]) as choices:
             response = analyze_brief(sentence)
+        if response["applicable_label_ids"]:
+            choices.assert_not_called()
+        else:
+            choices.assert_called_once()
         extract.assert_called_once()
         self.assertEqual(extract.call_args.args[3], sentence)
         return response
