@@ -1,0 +1,4 @@
+# Keep UI source modules in version control while excluding datasets.
+!/data/
+/data/*
+!/data/*.js
