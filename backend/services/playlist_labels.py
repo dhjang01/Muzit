@@ -5,6 +5,7 @@ import requests
 from fastapi import HTTPException
 
 from services.melon_classifier import LABELS, judge_model, request_array
+from services.label_replacements import replacement_groups
 from services.label_pipeline import analyze_sentence, EmbeddingUnavailable
 from services.recommender import ACTIVITY_LABELS, MOOD_LABELS, resolve_conditions
 
@@ -61,10 +62,12 @@ def analyze_brief(brief: str):
     labels = [{"id": row["id"], "label": row["label"]} for row in LABELS if row["id"] in ids]
     unmatched = resolve_conditions(None, None, [row["id"] for row in labels])[2] if labels else []
     applicable = [row["id"] for row in labels if row["label"] not in unmatched]
+    replacements = replacement_groups(ids, label_catalog()) if unmatched else []
     return {
         "labels": labels,
         "applicable_label_ids": applicable,
-        "alternatives": [] if applicable else alternative_labels(brief, api_key),
+        "replacements": replacements,
+        "alternatives": [] if applicable or replacements else alternative_labels(brief, api_key),
         "unsupported_conditions": list(dict.fromkeys([*trace["unsupported"], *unmatched])),
         "activity_label": next((name for key, name in ACTIVITY_LABELS.items() if key in ids), None),
         "mood_label": next((name for key, name in MOOD_LABELS.items() if key in ids), None),

@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from services import label_pipeline as pipeline
-from services.playlist_labels import analyze_brief
+from services.playlist_labels import analyze_brief, label_catalog
+from services.label_replacements import RULES, replacement_groups
 
 
 class PlaylistLabelRoutingTests(unittest.TestCase):
@@ -73,13 +74,40 @@ class PlaylistLabelRoutingTests(unittest.TestCase):
             pipeline, "request_items", return_value=items
         ) as extract, patch("services.playlist_labels.request_array", return_value=["calm", "energetic", "jazz"]) as choices:
             response = analyze_brief(sentence)
-        if response["applicable_label_ids"]:
+        if response["applicable_label_ids"] or response["replacements"]:
             choices.assert_not_called()
         else:
             choices.assert_called_once()
         extract.assert_called_once()
         self.assertEqual(extract.call_args.args[3], sentence)
         return response
+
+    def test_all_unscored_labels_have_selectable_replacements(self):
+        catalog = label_catalog()
+        available = {row["id"] for row in catalog if row["applicable"]}
+        self.assertEqual(set(RULES), {row["id"] for row in catalog if not row["applicable"]})
+        for source, (_, targets) in RULES.items():
+            with self.subTest(source=source):
+                group, = replacement_groups({source}, catalog)
+                self.assertEqual([row["id"] for row in group["options"]], list(targets))
+                self.assertTrue(set(targets) <= available)
+
+    def test_walking_retains_calm_and_only_asks_about_walk(self):
+        response = self.analyze("산책할 때 들을 차분한 노래", [
+            {"role": "intent", "keyword": "산책", "evidence": "산책할 때"},
+            {"role": "intent", "keyword": "차분한", "evidence": "차분한 노래"}])
+        self.assertEqual(response["applicable_label_ids"], ["calm"])
+        group, = response["replacements"]
+        self.assertEqual(group["id"], "walk")
+        self.assertEqual([row["id"] for row in group["options"]], ["rest", "exercise", "commute"])
+        self.assertEqual(response["alternatives"], [])
+
+    def test_multiple_missing_labels_never_override_an_explicit_mood(self):
+        groups = replacement_groups({"breakup", "piano", "energetic"}, label_catalog())
+        self.assertEqual({group["id"] for group in groups}, {"breakup", "piano"})
+        options = {g["id"]: [row["id"] for row in g["options"]] for g in groups}
+        self.assertEqual(options["breakup"], [])
+        self.assertEqual(options["piano"], ["classical", "jazz", "new_age"])
 
     def test_exact_and_unsupported_conditions_skip_both_models_after_extraction(self):
         with patch.object(pipeline, "get_matcher") as embed, patch.object(

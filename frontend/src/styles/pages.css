@@ -297,6 +297,8 @@ img.thumb { object-fit: cover; }
   line-height: 1.5;
 }
 .prompt-notice .tag-group-title { margin-bottom: 10px; }
+.replacement-group { display: grid; gap: 8px; }
+.replacement-group .tag-group-title { margin: 0; }
 .prompt-warning {
   display: flex;
   align-items: flex-start;

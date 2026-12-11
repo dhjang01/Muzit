@@ -64,6 +64,8 @@ export default function Recommend() {
   const [count, setCount] = useState(10);
   const [manual, setManual] = useState([]);
   const [alternatives, setAlternatives] = useState([]);
+  const [replacements, setReplacements] = useState([]);
+  const [replacementPicks, setReplacementPicks] = useState({});
   const [expanded, setExpanded] = useState(false);
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState('');
@@ -96,6 +98,8 @@ export default function Recommend() {
     setAnalyzing(false);
     setSuggested([]);
     setAlternatives([]);
+    setReplacements([]);
+    setReplacementPicks({});
     setPickedIds([]);
     setUnsupported([]);
     setError('');
@@ -112,8 +116,11 @@ useEffect(() => {
 
   const hasText = prompt.trim().length > 0;
   const selectedAi = suggested.filter(row => pickedIds.includes(row.id));
-  const selected = [...new Map([...manual, ...selectedAi].map(row => [row.id, row])).values()];
+  const substitutes = replacements.flatMap(group =>
+    group.options.filter(option => replacementPicks[group.id] === option.id));
+  const selected = [...new Map([...manual, ...selectedAi, ...substitutes].map(row => [row.id, row])).values()];
   const selectedIds = selected.map(row => row.id);
+  const otherUnsupported = unsupported.filter(label => !replacements.some(group => group.label === label));
   const hasSelection = selected.length > 0;
   const extraGroups = {};
   for (const row of catalog ?? []) {
@@ -126,6 +133,7 @@ useEffect(() => {
     if (selectedIds.includes(row.id)) {
       setManual(prev => prev.filter(item => item.id !== row.id));
       setPickedIds(prev => prev.filter(id => id !== row.id));
+      setReplacementPicks(prev => Object.fromEntries(Object.entries(prev).filter(([, id]) => id !== row.id)));
       return;
     }
     const peers = [SITUATIONS, MOODS].find(group => group.some(item => item.value === row.id));
@@ -148,6 +156,8 @@ useEffect(() => {
       const items = toLabelItems(response).filter(item => response.applicable_label_ids.includes(item.id));
       setUnsupported(response.unsupported_conditions);
       setAlternatives(response.alternatives ?? []);
+      setReplacements(response.replacements ?? []);
+      setReplacementPicks({});
       setAnalyzedText(prompt.trim());
       setSuggested(items);
       setPickedIds(items.map((item) => item.id));
@@ -197,7 +207,7 @@ useEffect(() => {
         title,
         prompt,
         tags: selectedLabels,
-        labels: manual.filter(row => !pickedIds.includes(row.id)).map(row => row.label),
+        labels: selected.filter(row => !pickedIds.includes(row.id)).map(row => row.label),
         aiLabels: selectedAiLabels,
         count: n,
         tracks: result.tracks.map((t) => ({
@@ -291,17 +301,43 @@ const numericCount = count === '' ? 10 : Number(count);
         {/* <p className="prompt-hint muted">Enter로 태그 분석 · Shift+Enter로 줄바꿈</p> */}
         {analyzedText !== null && (unsupported.length > 0 || !suggested.length) && (
           <div className="prompt-notice" role="status">
-            {unsupported.length > 0 && (
+            {otherUnsupported.length > 0 && (
               <p className="prompt-warning">
                 <TriangleAlert size={20} aria-hidden="true" />
-                <span>다음 조건은 적용할 수 없어요: {unsupported.join(' · ')}</span>
+                <span>다음 조건은 적용할 수 없어요: {otherUnsupported.join(' · ')}</span>
               </p>
             )}
-            {!suggested.length ? (
+            {replacements.length > 0 && selectedAi.length > 0 && (
+              <p>그대로 반영할 조건 {selectedAi.map(row => '#' + row.label).join(' · ')}</p>
+            )}
+            {replacements.map(group => (
+              <div className="replacement-group" key={group.id}>
+                <p className="prompt-warning"><TriangleAlert size={20} aria-hidden="true" />{group.label} 조건은 직접 적용하기 어려워요.</p>
+                {group.options.length > 0 ? <>
+                  <h3 className="tag-group-title">{group.question}</h3>
+                  <div className="tags">
+                    {group.options.map(option => (
+                      <button type="button" key={option.id}
+                        aria-pressed={replacementPicks[group.id] === option.id}
+                        className={'tag' + (replacementPicks[group.id] === option.id ? ' on' : '')}
+                        onClick={() => setReplacementPicks(prev => ({...prev, [group.id]: prev[group.id] === option.id ? undefined : option.id}))}>
+                        {option.caption}
+                      </button>
+                    ))}
+                    <button type="button" className={'tag' + (replacementPicks[group.id] === null ? ' on' : '')}
+                      aria-pressed={replacementPicks[group.id] === null}
+                      onClick={() => setReplacementPicks(prev => ({...prev, [group.id]: null}))}>
+                      {group.label} 조건 빼기
+                    </button>
+                  </div>
+                </> : <p>아래에서 선택한 태그만으로 추천받을 수 있어요.</p>}
+              </div>
+            ))}
+            {!replacements.length && (!suggested.length ? (
               <TagGroup title="어떤 느낌의 음악을 듣고 싶으세요?"
                 options={alternatives.length ? alternatives : basicTags.slice(SITUATIONS.length)}
                 selectedIds={selectedIds} onSelect={toggleTag} />
-            ) : hasSelection && <p>선택한 태그만으로 추천받을까요?</p>}
+            ) : hasSelection && <p>선택한 태그만으로 추천받을까요?</p>)}
             <button type="button" className="btn accent" onClick={() => {
               editPrompt('');
               promptRef.current?.focus();
