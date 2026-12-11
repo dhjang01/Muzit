@@ -88,7 +88,6 @@ export default function Report() {
       {hasData && (
         <section className="report-body">
           <p className="report-desc">{report.persona_desc}</p>
-
           <div className="report-summary">
             {summary.map((item) => (
               <div key={item.label} className="card stat">

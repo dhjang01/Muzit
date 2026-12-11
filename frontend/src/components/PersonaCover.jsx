@@ -28,7 +28,6 @@ export default function PersonaCover({ activity = '', mood = '', stage = 'intro'
           <div className="pc-grooves" />
           <div className="pc-sheen" />
           <div className="pc-label">
-            <img src={LOGO_SRC} alt="" draggable={false} />
           </div>
           <div className="pc-hole" />
         </div>
