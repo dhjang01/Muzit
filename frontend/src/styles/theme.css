@@ -1,0 +1,41 @@
+:root {
+  --accent: #f00030;
+
+  --bg: #fff6f3;
+  --sidebar: #bda69f;
+  --title: var(--accent);
+  --text: #2c3431;
+  --muted: #625a58;
+  --selected: #bda69f;
+  --gauge: #bda69f;
+
+  /* 보조 토큰 (카드/테두리 등) */
+  --surface: rgba(0, 0, 0, 0.05);
+  --border: rgba(0, 0, 0, 0.12);
+
+  /* 로그인 모달 전용 */
+  --modal-bg: #fff6f3;
+  --modal-desc: #625a58;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0b;
+    --sidebar: #2f2f2f;
+    --text: #ffffff;
+    --muted: #616a78;
+    --selected: #516a7b;
+    --gauge: #516a7b;
+
+    --surface: rgba(255, 255, 255, 0.07);
+    --border: rgba(255, 255, 255, 0.16);
+
+    /* 로그인 모달 전용 (기존 다크 모드 색 유지) */
+    --modal-bg: #1d1d1d;
+    --modal-desc: rgba(255, 255, 255, 0.7);
+
+    color-scheme: dark;
+  }
+}

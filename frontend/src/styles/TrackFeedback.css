@@ -1,0 +1,13 @@
+.fb-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.fb-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px;
+  border: 1px solid var(--border, #444); background: transparent;
+  color: inherit; cursor: pointer;
+}
+.fb-btn:hover { border-color: #FF0033; }
+.fb-btn.on-song { background: #FF0033; border-color: #FF0033; color: #fff; }
+.fb-btn.on-context { background: rgba(255, 0, 51, 0.15); border-color: #FF0033; color: #FF0033; }
+.fb-row-marked td { opacity: 0.85; }
+.fb-note { margin: 8px 0 0; font-size: 12px; opacity: 0.7; }
+.fb-error { margin: 8px 0 0; font-size: 13px; color: #FF0033; }

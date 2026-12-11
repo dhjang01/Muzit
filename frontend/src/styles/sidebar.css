@@ -1,0 +1,98 @@
+.sidebar {
+  position: relative; flex-shrink: 0; height: 100vh;
+  background: var(--sidebar);
+  display: flex; flex-direction: column;
+  padding: 16px 10px; overflow: hidden;
+}
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 16px; }
+.brand { color: var(--title); font-weight: 800; font-size: 1.15rem; }
+.sidebar-nav { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+
+.side-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 8px;
+  color: var(--text); text-decoration: none; font-weight: 600;
+}
+.side-item:hover { background: rgba(255, 255, 255, 0.14); }
+.side-item.active { background: rgba(0, 0, 0, 0.228); }
+.side-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 추천 결과 히스토리 (폴더형) */
+.history { margin: 2px 0 6px 21px; padding-left: 10px; border-left: 2px solid rgba(0, 0, 0, 0.18); }
+.history-item {
+  display: block; padding: 7px 10px; border-radius: 6px;
+  font-size: 0.9rem; color: var(--text); text-decoration: none; opacity: 0.85;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.history-item:hover { background: rgba(255, 255, 255, 0.14); }
+.history-item.active { background: rgba(0, 0, 0, 0.217); opacity: 1; }
+/* 히스토리 한 줄: 제목 + 삭제 버튼 */
+.history-row { display: flex; align-items: center; gap: 2px; }
+.history-row .history-item { flex: 1; min-width: 0; }
+
+.history-delete {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0;
+  border: none; border-radius: 6px; background: transparent;
+  color: var(--text); opacity: 0.4; cursor: pointer;
+}
+.history-delete:hover { opacity: 1; color: var(--accent); background: rgba(255, 255, 255, 0.14); }
+
+/* 더 보기 / 접기 */
+.history-more {
+  width: 100%; padding: 6px 10px; margin-top: 2px;
+  border: none; border-radius: 6px; background: transparent;
+  color: var(--text); opacity: 0.65; font-size: 0.85rem; text-align: left; cursor: pointer;
+}
+.history-more:hover { opacity: 1; background: rgba(255, 255, 255, 0.14); }
+
+/* 드래그 핸들 */
+.resize-handle {
+  position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+  cursor: col-resize; transition: background 0.15s;
+}
+.resize-handle:hover, body.resizing .resize-handle { background: var(--accent); }
+
+
+/* 접힌 상태: 아이콘만 */
+.sidebar { transition: width 0.2s ease; }
+body.resizing .sidebar { transition: none; }   /* 드래그 중에는 애니메이션 끄기 */
+.sidebar.collapsed { padding: 16px 8px; }
+.sidebar.collapsed .sidebar-head { justify-content: center; padding: 0 0 16px; }
+.sidebar.collapsed .side-item { justify-content: center; padding: 10px 0; }
+
+
+
+/* 하단 고정 계정 버튼 */
+.sidebar-footer {
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.18);
+}
+.account-btn {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text);
+  font-weight: 600; font-size: inherit; cursor: pointer; text-align: left;
+}
+.account-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.account-icon { position: relative; display: flex; flex-shrink: 0; }
+.account-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 초록 불 */
+.status-dot {
+  position: absolute; right: -2px; bottom: -2px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid var(--sidebar);
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.sidebar.collapsed .account-btn { justify-content: center; padding: 10px 0; }
+
+/* 로그인/로그아웃 메뉴 버튼 */
+.side-button {
+  width: 100%; border: none; background: transparent;
+  font-family: inherit; font-size: inherit; text-align: left; cursor: pointer;
+}
+.sidebar.collapsed .side-button { justify-content: center; padding: 10px 0; }

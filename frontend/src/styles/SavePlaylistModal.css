@@ -1,0 +1,667 @@
+.modal.save-playlist-modal {
+  max-width: 860px;
+  width: min(94vw, 860px);
+}
+
+.save-playlist-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 68vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* 제목 입력 */
+.save-title-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-title-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #a3a3a3;
+}
+
+.save-title-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+/* 제목 입력 칸과 요약 바 높이 통일 */
+.save-playlist-modal .save-title-input,
+.save-playlist-modal .save-summary-bar {
+    box-sizing: border-box;
+    height: 48px;
+}
+
+.save-playlist-modal .save-title-input {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+@media (max-width: 600px) {
+    .save-playlist-modal .save-summary-bar {
+        height: auto;
+        min-height: 48px;
+    }
+}
+
+.save-title-input:focus {
+  border-color: rgba(244, 63, 94, 0.75);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 로딩 / 에러 */
+.save-status-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #d4d4d4;
+  font-size: 13px;
+}
+
+.save-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fb7185;
+  animation: saveSpin 0.8s linear infinite;
+}
+
+@keyframes saveSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.save-error-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.12);
+  color: #fecdd3;
+  font-size: 13px;
+}
+
+/* 상단 요약 바 */
+.save-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.save-summary-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.save-badge--auto {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+}
+
+.save-badge--review {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+}
+
+.save-badge--excluded {
+  background: rgba(255, 255, 255, 0.1);
+  color: #d4d4d4;
+}
+
+.save-summary-total {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+/* 곡 카드: 왼쪽(곡 정보 + 썸네일) - 오른쪽(영상 선택 리스트) */
+.save-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.save-track {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.save-track.is-excluded {
+  opacity: 0.8;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.save-track-media {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.save-track-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.save-track-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.save-track-artist {
+  font-size: 12px;
+  color: #a3a3a3;
+}
+
+.save-thumb-box {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.save-thumb-box img,
+.save-thumb-box iframe,
+.save-thumb-box video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.save-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.02);
+  color: #8a8a8a;
+  font-size: 12px;
+}
+
+/* 오른쪽 영상 선택 리스트 */
+.save-track-choices {
+  min-width: 0;
+}
+
+.video-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-candidates-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.video-candidates-guide {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d4d4d4;
+}
+
+.save-selection-state {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.save-selection-state.is-picked {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+}
+
+.save-selection-state.is-skipped {
+  background: rgba(255, 255, 255, 0.08);
+  color: #a3a3a3;
+}
+
+.video-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.video-candidate {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.video-candidate:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.video-candidate.is-selected {
+  border-color: rgba(251, 113, 133, 0.8);
+  background: rgba(244, 63, 94, 0.15);
+}
+
+.video-candidate input[type='radio'] {
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: #fb7185;
+  cursor: pointer;
+}
+
+.video-candidate-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.video-candidate-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.video-candidate-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f5f5f5;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.video-suggested-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(251, 113, 133, 0.22);
+  color: #fecdd3;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.video-candidate-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+  color: #9e9e9e;
+}
+
+.video-candidate--exclude {
+  align-items: center;
+  background: transparent;
+  color: #a3a3a3;
+}
+
+.video-candidate--exclude.is-selected {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.video-candidate--exclude input[type='radio'] {
+  margin-top: 0;
+  accent-color: #f59e0b;
+}
+
+.video-candidate-exclude-text {
+  font-size: 12px;
+}
+
+/* 자동 매칭 / 제외 상태 */
+.track-status-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 110px;
+}
+
+.track-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.track-status--auto {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+}
+
+.track-status--excluded {
+  background: rgba(255, 255, 255, 0.08);
+  color: #a3a3a3;
+}
+
+/* 푸터 */
+.save-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+
+/* 좁은 화면에서는 세로 스택 */
+@media (max-width: 700px) {
+  .save-track {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .save-track-media {
+    max-width: 280px;
+  }
+}
+
+/* 모달 하단 버튼 hover 효과 */
+.save-modal-footer .btn {
+    transition: background-color 0.2s, filter 0.2s;
+}
+
+/* 취소 버튼 */
+.save-modal-footer .btn.btn-secondary:hover:not(:disabled) {
+    background-color: #d1d5db;
+    color: #111827;
+    cursor: pointer;
+}
+
+/* YouTube에 저장 버튼 */
+.save-modal-footer .btn.btn-primary:hover:not(:disabled) {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    filter: none;
+    cursor: pointer;
+}
+
+/* 썸네일을 16:9로 꽉 채우기 */
+.save-playlist-modal .save-thumb-box {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.save-playlist-modal .save-thumb-box > * {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+}
+
+.save-playlist-modal .save-thumb-box img,
+.save-playlist-modal .save-thumb-box iframe {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+    border: 0;
+}
+
+.save-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+}
+
+.save-modal-footer .save-title-error {
+    margin: 0 auto 0 0;  /* 왼쪽에 붙이고 버튼은 오른쪽으로 */
+    text-align: left;
+    color: #dc2626;
+    font-size: 14px;
+}
+
+
+/* 저장 완료 팝업 버튼: 원래 배경색에서 진해지기 */
+.btn.done-btn {
+    transition: filter 0.2s;
+}
+
+.btn.done-btn:hover {
+    filter: brightness(0.68);
+    cursor: pointer;
+}
+
+
+
+
+
+
+/* 라이트 모드 전용: 플레이리스트 저장 모달 */
+@media (prefers-color-scheme: light) {
+
+    /* ===== 변경 없음: 모달 제목 ===== */
+    .save-playlist-modal h2,
+    .save-playlist-modal h3 {
+        color: var(--accent);
+    }
+
+    /* ===== 배경 ===== */
+    .modal:has(.save-playlist-content),
+    .modal-box:has(.save-playlist-content) {
+        background: var(--bg);
+        border-color: var(--border);
+        color: var(--text);
+    }
+
+    /* ===== 제목 입력 ===== */
+    .save-playlist-content .save-title-field label {
+        color: var(--muted);
+    }
+
+    .save-playlist-content .save-title-input {
+        background: #fff;
+        border-color: var(--border);
+        color: var(--text);
+    }
+
+    .save-playlist-content .save-title-input::placeholder {
+        color: var(--muted);
+    }
+
+    .save-playlist-content .save-title-input:focus {
+        border-color: rgba(240, 0, 48, 0.7);
+        background: #fff;
+    }
+
+    /* ===== 로딩 / 에러 ===== */
+    .save-playlist-content .save-status-box {
+        background: rgba(0, 0, 0, 0.03);
+        border-color: rgba(0, 0, 0, 0.1);
+        color: var(--text);
+    }
+
+    .save-playlist-content .save-spinner {
+        border-color: rgba(0, 0, 0, 0.12);
+        border-top-color: var(--accent);
+    }
+
+    .save-playlist-content .save-error-box {
+        background: #ffe3e8;
+        border-color: #ffb3c0;
+        color: #9f0020;
+    }
+
+    /* ===== 요약 바, 곡 카드 ===== */
+    .save-playlist-content .save-summary-bar,
+    .save-playlist-content .save-track {
+        background: rgba(0, 0, 0, 0.035);
+        border-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .save-playlist-content .save-track.is-excluded {
+        background: rgba(0, 0, 0, 0.02);
+    }
+
+    .save-playlist-content .save-summary-total,
+    .save-playlist-content .save-track-title,
+    .save-playlist-content .video-candidate-title {
+        color: var(--text);
+    }
+
+    .save-playlist-content .save-track-artist,
+    .save-playlist-content .video-candidates-guide,
+    .save-playlist-content .video-candidate-meta,
+    .save-playlist-content .video-candidate-exclude-text {
+        color: var(--muted);
+    }
+
+    .save-playlist-content .save-badge--excluded,
+    .save-playlist-content .save-selection-state.is-skipped,
+    .save-playlist-content .track-status--excluded {
+        background: rgba(0, 0, 0, 0.07);
+        color: var(--muted);
+    }
+
+    /* ===== 썸네일 ===== */
+    .save-playlist-content .save-thumb-box {
+        background: rgba(0, 0, 0, 0.06);
+        border-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .save-playlist-content .save-thumb-empty {
+        background: rgba(0, 0, 0, 0.02);
+        border-color: rgba(0, 0, 0, 0.18);
+        color: var(--muted);
+    }
+
+    /* ===== 영상 후보 (순서 유지) ===== */
+    .save-playlist-content .video-candidate {
+        background: #fff;
+        border-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .save-playlist-content .video-candidate.video-candidate--exclude {
+        background: transparent;
+    }
+
+    .save-playlist-content .video-candidate:hover {
+        background: #fff0f2;
+        border-color: rgba(0, 0, 0, 0.25);
+    }
+
+    .save-playlist-content .video-candidate.is-selected {
+        background: #ffe3e8;
+        border-color: rgba(240, 0, 48, 0.6);
+    }
+
+    .save-playlist-content .video-candidate--exclude.is-selected {
+        background: rgba(245, 158, 11, 0.12);
+        border-color: rgba(217, 119, 6, 0.6);
+    }
+
+    .save-playlist-content .video-suggested-badge {
+        background: #ffd6dd;
+        color: #b80025;
+    }
+
+    .save-playlist-content .track-status--auto {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    /* ===== 변경 없음: 자동 매칭 ===== */
+    .save-playlist-content .save-badge.save-badge--auto {
+        color: #166534;
+        background: #dcfce7;
+        border-color: #86efac;
+    }
+
+    /* ===== 변경 없음: 영상 선택 필요 ===== */
+    .save-playlist-content .save-badge.save-badge--review {
+        color: #92400e;
+        background: #fef3c7;
+        border-color: #fcd34d;
+    }
+
+    /* ===== 변경 없음: 영상 선택됨 ===== */
+    .save-playlist-content .save-selection-state.is-picked {
+        color: #b80025;
+        background: #ffe3e8;
+        border-color: #ffb3c0;
+    }
+
+    /* ===== 변경 없음: 취소, YouTube에 저장 ===== */
+    .save-modal-footer .btn.btn-secondary,
+    .save-modal-footer .btn.btn-primary {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .save-modal-footer .btn.btn-secondary:hover:not(:disabled) {
+        background: #342e2c;
+        color: #fff;
+        filter: none;
+        cursor: pointer;
+    }
+
+    .save-modal-footer .btn.btn-primary:hover:not(:disabled) {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        filter: none;
+        cursor: pointer;
+    }
+}

@@ -1,0 +1,49 @@
+﻿+---.git
++---node_modules
++---public
+|   +---banner.jpg
+|   \---logo.png
++---src
+|   +---api
+|   |   \---client.js
+|   +---components
+|   |   +---AlbumCover.jsx
+|   |   +---Layout.jsx
+|   |   +---LoginModal.jsx
+|   |   +---Modal.jsx
+|   |   +---PageHeader.jsx
+|   |   +---SavePlaylistModal.jsx
+|   |   +---Sidebar.jsx
+|   |   +---Splash.jsx
+|   |   \---Thumb.jsx
+|   +---context
+|   |   \---AppContext.jsx
+|   +---data
+|   |   +---catalog.js
+|   |   \---menus.js
+|   +---pages
+|   |   +---Landing.jsx
+|   |   +---Login.jsx
+|   |   +---PlaylistDetail.jsx
+|   |   +---Playlists.jsx
+|   |   +---Recommend.jsx
+|   |   +---Report.jsx
+|   |   +---Result.jsx
+|   |   \---Taste.jsx
+|   +---styles
+|   |   +---global.css
+|   |   +---landing.css
+|   |   +---pages.css
+|   |   +---SavePlaylistModal.css
+|   |   +---sidebar.css
+|   |   +---theme.css
+|   |   \---TrackFeedback.css
+|   +---App.jsx
+|   \---main.jsx
++---.gitignore
++---index.html
++---package.json
++---package-lock.json
++---tree.txt
++---vite.config.js
+\---폴더구조.txt

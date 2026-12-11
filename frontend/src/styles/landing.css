@@ -1,0 +1,222 @@
+
+.landing {
+  --s: min(320px, 70vmin);        /* 앨범 한 변 길이 */
+  position: fixed; inset: 0; overflow: hidden; background: var(--bg);
+}
+.landing[data-stage='main'] { --s: 100vh; }
+
+/* 앨범 + CD 묶음 (shared element) */
+.lc-wrap {
+  position: absolute;
+  width: var(--s); height: var(--s);
+  top: calc(50% - var(--s) / 2);
+  left: calc(50% - var(--s) / 2);
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+              top 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+              left 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.landing[data-stage='intro'] .lc-wrap { cursor: pointer; }
+.landing[data-stage='intro'] .lc-wrap:hover .lc-cover { transform: scale(1.03); }
+
+/* 메인: 좌측 화면 끝에 붙이고 높이 100%, 앨범의 오른쪽 절반만 보이게 */
+.landing[data-stage='main'] .lc-wrap { top: 0; left: calc(var(--s) / -2); }
+
+.lc-cover {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: linear-gradient(135deg, #ff4d6d, #7a0019);
+  color: #fff; font-weight: 800; letter-spacing: 0.04em;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  transition: transform 0.3s ease;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.lc-cover svg {
+  animation: discSpin 4s linear infinite;
+}
+
+@keyframes discSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* LP: 처음엔 앨범 뒤에 숨어 있다가 오른쪽으로 절반 나옴 */
+.lc-cd {
+  position: absolute; z-index: 1;
+  width: 90%; height: 90%; top: 5%; left: 5%;
+  transition: transform 0.9s 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.landing[data-stage='main'] .lc-cd { transform: translateX(calc(var(--s) * 0.5)); }
+/* LP 본체 (회전은 여기서만) */
+.lc-lp {
+  position: relative; width: 100%; height: 100%; border-radius: 50%;
+  background: #0d0d0f;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.landing[data-stage='main'] .lc-lp { animation: lpSpin 4s linear infinite; }
+@keyframes lpSpin { to { transform: rotate(360deg); } }
+
+.lc-lp-grooves {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 3px, rgba(255, 255, 255, 0.06) 3px 4px);
+}
+.lc-lp-sheen {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0 20%, rgba(255, 255, 255, 0.14) 25%, transparent 30% 70%, rgba(255, 255, 255, 0.14) 75%, transparent 80%);
+}
+.lc-lp-label {
+  position: absolute; inset: 33%; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.lc-lp-label img { width: 62%; height: 62%; object-fit: contain; }
+.lc-lp-hole {
+  position: absolute; inset: 48.5%; border-radius: 50%;
+  background: var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing[data-stage='main'] .lc-lp { animation: none; }
+}
+
+.lc-cd::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    transparent 0deg,
+    rgba(255, 255, 255, 0.45) 40deg,
+    transparent 80deg,
+    transparent 180deg,
+    rgba(255, 255, 255, 0.45) 220deg,
+    transparent 260deg
+  );
+  /* 가운데 구멍은 가리지 않기 */
+  mask: radial-gradient(circle closest-side, transparent 30%, #000 31%);
+  animation: discSpin 4s linear infinite;
+}
+
+/* 앨범 커버: 오른쪽 → 왼쪽 페이드 아웃 */
+.landing[data-cover-out] .lc-cover {
+  translate: -120px 0;
+  opacity: 0;
+  transition: translate 0.6s ease, opacity 0.6s ease;
+}
+
+/* 커버 뒤의 CD가 다시 보이지 않게 숨김 */
+.landing[data-cover-out] .lc-cd {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.intro-hint {
+  position: absolute; left: 0; right: 0; bottom: 18vh;
+  text-align: center; color: var(--muted);
+  animation: hintPulse 2s ease-in-out infinite;
+}
+@keyframes hintPulse { 50% { opacity: 0.4; } }
+
+/* 우측 트랙리스트 */
+.tracklist {
+  position: absolute; top: 50%;
+  left: calc(100vh * 0.95 + 5vw); right: 5vw;
+  transform: translateY(-50%);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.6s 0.7s, transform 0.5s ease;
+}
+.landing[data-stage='main'] .tracklist { opacity: 1; pointer-events: auto; }
+.tracklist h2 { font-size: 2.6rem; margin-bottom: 18px; }
+.tracklist li + li { border-top: 1px solid var(--border); }
+.tracklist button {
+  width: 100%; display: flex; align-items: center; gap: 22px;
+  padding: 16px 12px; text-align: left; border-radius: 8px;
+  font-size: 1.25rem; transition: background 0.15s, padding-left 0.15s;
+}
+.tracklist button:hover { background: var(--surface); padding-left: 20px; }
+.tl-no { width: 24px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 나가는 전환 ---------- */
+/* 1단계: 메뉴 리스트가 오른쪽에서 왼쪽으로 이동하며 페이드 아웃 */
+.landing[data-exit='list'] .tracklist,
+.landing[data-exit='cd'] .tracklist {
+  opacity: 0;
+  transform: translate(-80px, -50%);
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+/* 2단계: CD가 앨범 커버 안으로 들어감 */
+.landing[data-exit='cd'] .lc-cd {
+  transform: none;
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes slideFromLeft {
+  from { opacity: 0; transform: translateX(-60px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 1) 사이드바 */
+.from-menu .sidebar {
+  animation: slideFromLeft 0.5s ease backwards;
+}
+
+/* 2) 사이드바가 끝난 뒤 페이지 */
+.from-menu .page {
+  animation: slideFromLeft 0.6s ease 0.5s backwards;
+}
+
+/* ---------- 스플래시 ---------- */
+.splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: var(--bg); transition: background-color 0.9s;
+}
+.splash[data-phase='move'] { background-color: transparent; }
+
+.splash-word {
+  display: inline-flex; align-items: center; white-space: pre;
+  font-size: clamp(2rem, 6vw, 4rem); font-weight: 800; color: var(--text);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), color 0.9s;
+}
+.splash-typing { min-height: 1.3em; line-height: 1.3; border-right: 3px solid var(--accent); }
+
+.part {
+  display: inline-block; overflow: hidden; line-height: 1.3;
+  max-width: 2.5em; animation: partIn 0.4s ease;
+  transition: max-width 0.7s ease, opacity 0.5s ease, color 0.4s ease, transform 0.4s ease;
+}
+.part.add { max-width: 0; opacity: 0; }
+
+/* Music과 fit 강조 */
+.splash[data-phase='highlight'] .part.pick {
+  color: var(--accent);
+  transform: translateY(-4px) scale(1.06);
+}
+.splash[data-phase='highlight'] .part.cut:not(.dim) {
+  color: var(--accent);
+  opacity: 0.75;
+}
+/* s you는 먼저 힘 빼기 */
+.splash[data-phase='highlight'] .part.dim {
+  opacity: 0.25;
+}
+
+.merged .part.drop { max-width: 0; opacity: 0; }
+.merged .part.add { max-width: 1em; opacity: 1; }
+
+.splash[data-phase='emphasize'] .splash-word {
+  color: var(--accent); animation: logoPop 0.8s ease;
+}
+
+@keyframes partIn { from { opacity: 0; transform: rotateX(90deg); } }
+
+@keyframes logoPop { 50% { transform: scale(1.35); } }
+
+/* 스플래시 동안 커버의 글자와 아이콘 숨김 */
+.landing[data-splash] .lc-cover span { opacity: 0; }
+.landing[data-splash] .lc-cover svg { opacity: 0; animation: none; }
+.lc-cover svg { transition: opacity 0.6s; }
