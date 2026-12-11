@@ -240,15 +240,19 @@ img.thumb { object-fit: cover; }
 
 .report-title {
   position: absolute; white-space: nowrap;
+  font-size: 1.8rem;    
+  padding-top: 4px;                             /* 인트로: 2rem → 1.5rem */
   top: calc(50% + var(--s) / 2 - 20px);
   left: 50%; transform: translateX(-50%);
   transition: all 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .report[data-stage='content'] .report-title {
-  top: calc(48px + var(--s) / 2 - 22px);
-  /* LP가 슬리브 오른쪽으로 46% 나온 만큼 더 오른쪽으로 */
-  left: calc(48px + var(--s) * 1.46 + 28px); transform: none;
+  font-size: 2.6rem;                                 /* 상세: 2rem → 2.8rem */
+  top: calc(48px + var(--s) / 2);                    /* 커버 세로 중앙 */
+  transform: translateY(-50%);                       /* 글자 높이와 상관없이 중앙 정렬 */
+  left: calc(48px + var(--s) * 1.46 + 28px);
 }
+
 .report-hint {
   position: absolute; left: 0; right: 0;
   top: calc(50% + var(--s) / 2 + 40px);
@@ -375,7 +379,7 @@ img.thumb { object-fit: cover; }
 .hero-label { font-size: 0.9rem; font-weight: 700; }
 .hero-title {
   margin: 8px 0 35px; line-height: 1.1; word-break: keep-all;
-  font-size: clamp(2.2rem, 5vw, 4.5rem);
+  font-size: clamp(2.2rem, 5vw, 3.8rem);
   color: var(--text);
 }
 .hero-title::after {            /* 타이틀 아래 짧은 포인트 바 */
@@ -384,6 +388,7 @@ img.thumb { object-fit: cover; }
   border-radius: 999px; background: var(--accent);
 }
 .hero-desc { margin: 0; opacity: 0.8; color: var(--text); }
+
 
 
 /* ---------- 모든 페이지 화면 꽉 채우기 ---------- */
@@ -525,7 +530,7 @@ img.thumb { object-fit: cover; }
 
 /* ----- LP: 슬리브와 같은 크기, 평소엔 슬리브 뒤에 숨음 ----- */
 .pc-lp {
-  position: absolute; inset: 0; z-index: 1;
+  position: absolute; inset: 6%; z-index: 1;   /* 슬리브보다 작게 */
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pc-disc {
@@ -547,14 +552,14 @@ img.thumb { object-fit: cover; }
   background: var(--accent);               /* 라벨 바탕색 */
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
-.pc-label img { width: 62%; height: 62%; object-fit: contain; }
 .pc-hole { position: absolute; inset: 48.5%; border-radius: 50%; background: #0d0d0f; }
 
 /* 호버: LP가 슬리브 오른쪽으로 나옴 (인트로 단계에서만) */
 .report[data-stage='intro'] .report-cover.clickable:hover .pc-lp,
 .report[data-stage='intro'] .report-cover.clickable:focus-visible .pc-lp {
-  transform: translateX(46%);
+  transform: translateX(52%);
 }
+.report[data-stage='content'] .pc-lp { transform: translateX(52%); }
 
 /* 클릭 후: LP가 완전히 나와 회전 */
 .report[data-stage='content'] .pc-lp { transform: translateX(46%); }
@@ -563,4 +568,16 @@ img.thumb { object-fit: cover; }
 
 @media (prefers-reduced-motion: reduce) {
   .persona-spin-in, .pc-disc { animation: none !important; }
+}
+
+.page.wide .page-header { align-items: flex-start; }
+.page-header .ph-text h1 { font-size: 2.2rem; }
+
+/* ---------- 리포트 게이지: 상세 화면이 열릴 때 채워짐 ---------- */
+.report .gauge > div {
+  animation: none;                       /* 인트로 단계에서는 애니메이션 끔 */
+}
+.report[data-stage='content'] .gauge > div {
+  animation: gaugeFill 1.8s cubic-bezier(0.22, 1, 0.36, 1) 1s backwards;
+  /* 1s 지연: 본문 페이드인(0.6s 지연 + 0.6s)이 어느 정도 보인 뒤 시작 */
 }
