@@ -32,6 +32,16 @@ jobs:
         env:
           TEAM5_DB_PASSWORD: ci-placeholder
         run: docker compose config --quiet
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the production React app
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: /api
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
 
   deploy:
     needs: check
@@ -41,6 +51,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Publish the verified main revision for the EC2 updater
         run: git push origin "HEAD:refs/heads/deploy/verified-main"
       - name: Verify the running release over HTTPS
