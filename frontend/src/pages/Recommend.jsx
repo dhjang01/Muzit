@@ -88,11 +88,19 @@ export default function Recommend() {
   const [error, setError] = useState('');
   const promptRef = useRef(null);
   const analysisVersion = useRef(0);
+  const activeAnalysis = useRef(null);
+  const [manualOnly, setManualOnly] = useState(false);
+  useEffect(() => () => {
+    analysisVersion.current += 1;
+    activeAnalysis.current?.abort();
+  }, []);
   const [analyzedText, setAnalyzedText] = useState(null);
   const [unsupported, setUnsupported] = useState([]);
 
   function editPrompt(value) {
     analysisVersion.current += 1;
+    activeAnalysis.current?.abort();
+    setManualOnly(false);
     setPrompt(value);
     setAnalyzedText(null);
     setAnalyzing(false);
@@ -131,7 +139,7 @@ useEffect(() => {
   for (const row of catalog ?? []) {
     if (!basicTags.some(basic => basic.id === row.id)) (extraGroups[row.dimension] ??= []).push(row);
   }
-  const canSubmit = hasSelection && (!hasText || analyzedText === prompt.trim()) && !analyzing;
+  const canSubmit = hasSelection && (!hasText || manualOnly || analyzedText === prompt.trim()) && !analyzing;
   const countError = count !== '' && Number(count) < 1;
 
   function toggleTag(row) {
@@ -154,9 +162,14 @@ useEffect(() => {
     const version = ++analysisVersion.current;
     setAnalyzedText(null);
     setAnalyzing(true);
+    setManualOnly(false);
+    const controller = new AbortController();
+    activeAnalysis.current = controller;
+    // Allow a small network margin beyond the backend's 20 second budget.
+    const timer = setTimeout(() => controller.abort(), 23000);
     setError('');
     try {
-      const response = await analyzeLabels(prompt.trim());
+      const response = await analyzeLabels(prompt.trim(), controller.signal);
       if (version !== analysisVersion.current) return;
       const items = toLabelItems(response).filter(item => response.applicable_label_ids.includes(item.id));
       setUnsupported(response.unsupported_conditions);
@@ -168,10 +181,22 @@ useEffect(() => {
       setPickedIds(items.map((item) => item.id));
     } catch (e) {
       if (version !== analysisVersion.current) return;
-      console.error('태그 분석 실패:', e);
-      setError(e.message || '태그 분석에 실패했습니다.');
+      setSuggested([]);
+      setPickedIds([]);
+      setReplacements([]);
+      setReplacementPicks({});
+      setAlternatives([]);
+      setUnsupported([]);
+      setManualOnly(true);
+      setError(controller.signal.aborted || e.status === 504
+        ? '분석 시간이 초과됐어요.'
+        : e.message || '태그 분석에 실패했습니다.');
     } finally {
-      if (version === analysisVersion.current) setAnalyzing(false);
+      clearTimeout(timer);
+      if (version === analysisVersion.current) {
+        activeAnalysis.current = null;
+        setAnalyzing(false);
+      }
     }
   };
 
@@ -350,8 +375,9 @@ const numericCount = count === '' ? 10 : Number(count);
             }}>다시 입력</button>
           </div>
         )}
-        {hasText && analyzedText === null && !analyzing && !error && <p>화살표나 Enter를 눌러 태그를 먼저 분석해 주세요.</p>}
+        {hasText && analyzedText === null && !manualOnly && !analyzing && !error && <p>화살표나 Enter를 눌러 태그를 먼저 분석해 주세요.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
+        {manualOnly && <p role="status">입력한 문장은 반영되지 않아요. 아래 태그를 직접 고르거나 위 화살표로 다시 시도해 주세요.</p>}
         {suggested.length > 0 && (
           <div className="ai-tags">
             <h3 className="tag-group-title">

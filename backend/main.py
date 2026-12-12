@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -6,12 +7,20 @@ from sqlalchemy import text
 from database import engine, get_db, SessionLocal
 from storage_upgrade import upgrade_tokens
 import models
+from services.playlist_labels import warm_labels
 from routers import recommendations, exports, preferences, report
 
 models.Base.metadata.create_all(bind=engine)
 upgrade_tokens(SessionLocal)
 
-app = FastAPI(title="Team 5 통합 백엔드 서버")
+
+@asynccontextmanager
+async def lifespan(app):
+    warm_labels()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, title="Team 5 통합 백엔드 서버")
 
 app.add_middleware(
     CORSMiddleware,

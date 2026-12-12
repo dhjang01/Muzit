@@ -4,6 +4,7 @@ import re
 import unicodedata
 from threading import Lock
 
+from .label_runtime import stage
 from .melon_classifier import LABELS, classify_sentence, request_items
 
 THRESHOLD = 0.5359503626823425
@@ -182,14 +183,15 @@ def get_matcher():
 
 
 def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=True, expand_prompt=False,
-                     distinguish_titles=True, report_unsupported=False):
+                     distinguish_titles=True, report_unsupported=False, choice_provider=None):
     instructions = SPLIT_EXTRACT if expand_prompt else EXTRACT
     schema = EVIDENCE_ITEM
     if distinguish_titles:
         instructions, schema = TITLE_AWARE_EXTRACT, SCOPED_ITEM
     if report_unsupported:
         instructions, schema = REQUEST_EXTRACT, REQUEST_ITEM
-    items = request_items(key, keyword_model(), instructions, sentence, "keywords", schema, calls)
+    with stage("keywords"):
+        items = request_items(key, keyword_model(), instructions, sentence, "keywords", schema, calls)
     accepted = set()
     pending = []
     matches = []
@@ -265,7 +267,8 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         score = None
         route = "exact"
         if label_id is None:
-            label_id, score = get_matcher().match(keyword)
+            with stage("embedding"):
+                label_id, score = get_matcher().match(keyword)
             route = "embedding" if score >= THRESHOLD else "pending"
         if route == "pending":
             pending.append(keyword)
@@ -276,7 +279,14 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
     context = "\n".join(match["keyword"] for match in matches) if titles or unsupported else sentence
     resolved = set()
     if pending and report_unsupported:
-        groups = classify_sentence(context, LABELS, key, pending=pending, calls=calls, by_keyword=True)
+        # Never add a suggestions task when another intent is already valid
+        # or when the judge sees a redacted context (e.g. a title).
+        extra = {}
+        if choice_provider and not (accepted or titles or unsupported):
+            with stage("catalog"):
+                extra = dict(options=choice_provider(), trace=trace)
+        with stage("judge"):
+            groups = classify_sentence(context, LABELS, key, pending=pending, calls=calls, by_keyword=True, **extra)
         for keyword, ids in groups.items():
             if ids:
                 resolved.update(ids)
