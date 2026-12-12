@@ -183,7 +183,6 @@ export default function SavePlaylistModal({
             onClose={onClose}
             title="플레이리스트 만들기"
             className="save-playlist-modal"
-            style={{ width: 'min(94vw, 860px)', maxWidth: 860 }}
             footer={
                 <div className="save-modal-footer">
                     {titleError && !title.trim() && (
@@ -213,7 +212,7 @@ export default function SavePlaylistModal({
                 </div>
             }
         >
-            <div className="save-playlist-content" style={{ width: 'min(86vw, 820px)' }}>
+            <div className="save-playlist-content">
                 <div className="save-title-field">
                     {/* <label htmlFor="save-playlist-title">플레이리스트 제목</label> */}
                     <input
@@ -293,15 +292,9 @@ export default function SavePlaylistModal({
                                     <article
                                         className={`save-track ${isExcludedChoice || excluded ? 'is-excluded' : ''}`}
                                         key={track.id ?? songId}
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: '236px minmax(0, 1fr)',
-                                            gap: 20,
-                                            alignItems: 'start',
-                                        }}
                                     >
                                         {/* 좌측: 곡 제목/아티스트 + 영상 썸네일 */}
-                                        <div className="save-track-media" style={{ width: 236, minWidth: 0 }}>
+                                        <div className="save-track-media">
                                             <div className="save-track-info">
                                                 <strong className="save-track-title">
                                                     {track.title}

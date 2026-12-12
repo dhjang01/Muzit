@@ -109,9 +109,14 @@ export default function Recommend() {
 useEffect(() => {
   const el = promptRef.current;
   if (!el) return;
-  el.style.height = 'auto';
-  const border = el.offsetHeight - el.clientHeight;
-  el.style.height = `${el.scrollHeight + border}px`;
+  const resize = () => {
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    el.style.height = `${el.scrollHeight + border}px`;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  return () => window.removeEventListener('resize', resize);
 }, [prompt]);
 
   const hasText = prompt.trim().length > 0;
@@ -281,6 +286,7 @@ const numericCount = count === '' ? 10 : Number(count);
           <textarea
             ref={promptRef}
             className="input prompt-input"
+            aria-label="추천받고 싶은 음악"
             rows={1}
             placeholder="예) 잠자기 전 듣기 좋은 잔잔한 노래"
             value={prompt}
@@ -397,11 +403,12 @@ const numericCount = count === '' ? 10 : Number(count);
           <p className="count-error" role="alert">1곡 이상 선택해 주세요</p>
         )}
         <div className="count-field">
-
+          <span className="mobile-count-label muted">곡 수</span>
           <div className="count-stepper">
             <input
               className="input count-input"
               type="number"
+              inputMode="numeric"
               min={1}
               max={30}
               value={count}

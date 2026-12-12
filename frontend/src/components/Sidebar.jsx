@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { MENUS } from '../data/menus.js';
 import { useApp } from '../context/AppContext.jsx';
 import {
-  ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X, UserCircle,
+  ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X, UserCircle, History,
 } from 'lucide-react';
 import LogoutModal from './LogoutModal.jsx';
 
+const compactScreen = window.matchMedia('(max-width: 1023px)');
 const MIN = 180;
 const MAX = 360;
 const COLLAPSED_W = 64;
@@ -17,6 +18,13 @@ export default function Sidebar() {
     results, removeResult, sidebarWidth, setSidebarWidth,
     collapsed, setCollapsed, youtubeConnected, openLogin,
   } = useApp();
+  const historyDialog = useRef(null);
+  const [compact, setCompact] = useState(compactScreen.matches);
+  useEffect(() => {
+    const resize = () => setCompact(compactScreen.matches);
+    compactScreen.addEventListener('change', resize);
+    return () => compactScreen.removeEventListener('change', resize);
+  }, []);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -60,6 +68,86 @@ export default function Sidebar() {
     window.addEventListener('pointerup', up);
   };
 
+  const historyList = (
+    <ul className="history">
+      {visibleResults.map((r) => (
+        <li key={r.id} className="history-row">
+          <NavLink
+            to={`/result/${r.id}`}
+            className={({ isActive }) => 'history-item' + (isActive ? ' active' : '')}
+            onClick={() => historyDialog.current?.close()}
+            title={r.title}
+          >
+            {r.title}
+          </NavLink>
+          <button
+            type="button"
+            className="history-delete"
+            onClick={() => handleRemove(r.id)}
+            aria-label={`${r.title} 삭제`}
+            title="삭제"
+          >
+            <X size={14} />
+          </button>
+        </li>
+      ))}
+
+      {hiddenCount > 0 && (
+        <li>
+          <button
+            type="button"
+            className="history-more"
+            onClick={() => setShowAll((v) => !v)}
+          >
+            {showAll ? '접기' : `더 보기 (${hiddenCount}개)`}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+
+  if (compact) {
+    return (
+      <>
+        <header className="mobile-bar">
+          <NavLink to="/" className="brand">Muzit</NavLink>
+          <button type="button" className="icon-btn" aria-label="추천 기록"
+            aria-haspopup="dialog" onClick={() => historyDialog.current.showModal()}>
+            <History size={22} />
+          </button>
+          <button type="button" className="mobile-account" onClick={handleAuthClick}>
+            <span className="account-icon">
+              <UserCircle size={21} />
+              {youtubeConnected && <span className="status-dot" aria-label="연결됨" />}
+            </span>
+            {youtubeConnected ? '로그아웃' : '로그인'}
+          </button>
+        </header>
+        <nav className="mobile-tabs" aria-label="주 메뉴">
+          {MENUS.filter(m => m.shortLabel).map(({ to, shortLabel, icon: Icon }) => (
+            <NavLink key={to} to={to}
+              className={({ isActive }) => (isActive || (to === '/recommend' && inRecommendSection)) ? 'active' : ''}>
+              <Icon size={22} />{shortLabel}
+            </NavLink>
+          ))}
+        </nav>
+        <dialog className="history-sheet" ref={historyDialog} aria-labelledby="history-title"
+          onClick={e => { if (e.target === e.currentTarget) historyDialog.current.close(); }}>
+          <section>
+            <div className="sidebar-head">
+              <h2 id="history-title">추천 기록</h2>
+              <button className="icon-btn" aria-label="닫기" onClick={() => historyDialog.current.close()}>
+                <X size={22} />
+              </button>
+            </div>
+            {results.length ? historyList : <p className="muted">아직 추천 기록이 없어요.</p>}
+          </section>
+        </dialog>
+        <LogoutModal open={logoutOpen} onClose={() => setLogoutOpen(false)} />
+      </>
+    );
+  }
+
   return (
     <aside
       className={'sidebar' + (collapsed ? ' collapsed' : '')}
@@ -100,42 +188,7 @@ export default function Sidebar() {
                 {!collapsed && hasHistory && (historyOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
               </NavLink>
 
-              {!collapsed && hasHistory && historyOpen && (
-                <ul className="history">
-                  {visibleResults.map((r) => (
-                    <li key={r.id} className="history-row">
-                      <NavLink
-                        to={`/result/${r.id}`}
-                        className={({ isActive }) => 'history-item' + (isActive ? ' active' : '')}
-                        title={r.title}
-                      >
-                        {r.title}
-                      </NavLink>
-                      <button
-                        type="button"
-                        className="history-delete"
-                        onClick={() => handleRemove(r.id)}
-                        aria-label={`${r.title} 삭제`}
-                        title="삭제"
-                      >
-                        <X size={14} />
-                      </button>
-                    </li>
-                  ))}
-
-                  {hiddenCount > 0 && (
-                    <li>
-                      <button
-                        type="button"
-                        className="history-more"
-                        onClick={() => setShowAll((v) => !v)}
-                      >
-                        {showAll ? '접기' : `더 보기 (${hiddenCount}개)`}
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              )}
+              {!collapsed && hasHistory && historyOpen && historyList}
             </div>
           );
         })}

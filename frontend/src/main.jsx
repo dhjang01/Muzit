@@ -8,6 +8,7 @@ import './styles/global.css';
 import './styles/landing.css';
 import './styles/sidebar.css';
 import './styles/pages.css';
+import './styles/responsive.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
