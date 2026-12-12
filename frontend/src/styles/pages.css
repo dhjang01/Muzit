@@ -606,3 +606,73 @@ img.thumb { object-fit: cover; }
   animation: gaugeFill 1.8s cubic-bezier(0.22, 1, 0.36, 1) 1s backwards;
   /* 1s 지연: 본문 페이드인(0.6s 지연 + 0.6s)이 어느 정도 보인 뒤 시작 */
 }
+
+/* 알약 모양 추천받기 버튼 */
+.floating-bar .btn.go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 24px 12px 17px;
+    gap: 14px;
+    background-color: #222;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.2s;
+}
+
+.floating-bar .btn.go:hover:not(:disabled) {
+    background-color: var(--accent);
+}
+
+.floating-bar .btn.go:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+    /* ---------- 추천받기 버튼 ---------- */
+    .floating-bar .btn.go {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+    }
+
+    .floating-bar .btn.go svg {
+        stroke: currentColor;
+        fill: currentColor;
+    }
+
+    .floating-bar .btn.go:hover:not(:disabled) {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        filter: none;
+    }
+
+    /* 추천 페이지: 곡 수 + 추천받기를 붙여서 가운데 알약 하나로 */
+.floating-bar.compact {
+  justify-content: center;
+  gap: 20px;
+  width: fit-content;   /* 내용물 크기만큼만 */
+  align-self: center;   /* .page가 flex column이라 가로 가운데 정렬 */
+  padding: 10px 12px 10px 24px;
+}
+
+/* 곡 수 오류 안내: 알약 바 위에 말풍선처럼 표시 */
+.floating-bar.compact .count-error {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--sidebar);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  color: #ff6b6b;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}

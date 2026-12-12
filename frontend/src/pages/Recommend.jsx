@@ -391,59 +391,62 @@ const numericCount = count === '' ? 10 : Number(count);
         )}
       </section>
 
-      {/* Section 4 */}
-      <section className="section end">
-        <div className="submit-row">
-          <div className="count-field">
-            <span className={countError ? 'form-error' : 'muted'} aria-live="polite">
-              {countError ? '1곡 이상 입력해주세요' : '곡 수'}
-            </span>
-            <div className="count-stepper">
-              <input
-                className="input count-input"
-                type="number"
-                min={1}
-                max={30}
-                value={count}
-                onChange={(e) => setCount(e.target.value)}
-                onBlur={normalizeCount}
-                aria-label="추천 받을 곡 수"
-              />
-              <div className="count-btns">
-                <button
-                  type="button"
-                  className="count-step-btn"
-                  onClick={() => stepCount(1)}
-                  disabled={numericCount >= 30}
-                  aria-label="곡 수 1 증가"
-                >
-                  <ChevronUp size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="count-step-btn"
-                  onClick={() => stepCount(-1)}
-                  disabled={numericCount <= 1}
-                  aria-label="곡 수 1 감소"
-                >
-                  <ChevronDown size={14} />
-                </button>
-              </div>
+      {/* Section 4: 하단 플로팅 바 */}
+      <div className="floating-bar compact">
+        {countError && (
+          <p className="count-error" role="alert">1곡 이상 선택해 주세요</p>
+        )}
+        <div className="count-field">
+
+          <div className="count-stepper">
+            <input
+              className="input count-input"
+              type="number"
+              min={1}
+              max={30}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              onBlur={normalizeCount}
+              aria-label="추천 받을 곡 수"
+            />
+            <div className="count-btns">
+              <button
+                type="button"
+                className="count-step-btn"
+                onClick={() => stepCount(1)}
+                disabled={numericCount >= 30}
+                aria-label="곡 수 1 증가"
+              >
+                <ChevronUp size={14} />
+              </button>
+              <button
+                type="button"
+                className="count-step-btn"
+                onClick={() => stepCount(-1)}
+                disabled={numericCount <= 1}
+                aria-label="곡 수 1 감소"
+              >
+                <ChevronDown size={14} />
+              </button>
             </div>
           </div>
-
-          <button
-              type="button"
-              className="btn go"
-              onClick={submit}
-              disabled={submitting || !canSubmit || countError}
-          >
-              <Play size={16} color="#fff" fill="#fff" aria-hidden="true" />
-              <span>{submitting ? '추천 중...' : unsupported.length && hasSelection ? '이대로 추천받기' : '추천받기'}</span>
-          </button>
-
         </div>
-      </section>
+
+        <button
+          type="button"
+          className="btn go"
+          onClick={submit}
+          disabled={submitting || !canSubmit || countError}
+        >
+          <Play size={16} color="#fff" fill="#fff" aria-hidden="true" />
+          <span>{submitting ? '추천 중...' : unsupported.length && hasSelection ? '이대로 추천받기' : '추천받기'}</span>
+        </button>
+      </div>
+
+
+
+
+
     </div>
   );
 }
