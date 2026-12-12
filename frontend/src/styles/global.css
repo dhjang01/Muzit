@@ -125,6 +125,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .modal-desc { color: var(--modal-desc); font-size: 0.9rem; margin: 0 0 8px; }
 .modal-status { margin: 0; color: var(--text); }
 .modal-error { color: #d93025; font-size: 0.9rem; margin: 0; }
+.modal-success { color: #16a34a; font-size: 0.9rem; margin: 0; }  
 
 /* 로그인 모달 / 로그인 페이지 버튼 hover (살짝 진해지거나 연해짐) */
 .modal-box .btn,

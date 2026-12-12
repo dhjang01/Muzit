@@ -15,6 +15,7 @@ export default function LoginModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const startedConnected = useRef(false);
+  const popupRef = useRef(null);   // 로그인 시 팝업
 
   // 모달이 열릴 때 이미 연결돼 있었는지 기록
   useEffect(() => {
@@ -47,6 +48,14 @@ export default function LoginModal() {
     return () => clearTimeout(t);
   }, [open, youtubeConnected, onClose]);
 
+  // 로그인 성공(연결됨) 시 팝업 자동 닫기
+  useEffect(() => {
+    if (youtubeConnected && popupRef.current && !popupRef.current.closed) {
+      popupRef.current.close();
+      popupRef.current = null;
+    }
+  }, [youtubeConnected]);
+
   if (!open) return null;
 
   const handleLogin = async () => {
@@ -58,6 +67,7 @@ export default function LoginModal() {
       setError('팝업이 차단됐어요. 브라우저에서 팝업을 허용해 주세요.');
       return;
     }
+    popupRef.current = popup;
 
     setLoading(true);
     try {
@@ -66,6 +76,7 @@ export default function LoginModal() {
 
       if (!res.ok || !data.auth_url) {
         popup.close();
+        popupRef.current = null;
         setError(data.detail || '로그인 URL을 가져오지 못했어요.');
         return;
       }
@@ -74,6 +85,7 @@ export default function LoginModal() {
       await refreshYoutubeStatus();
     } catch {
       popup.close();
+      popupRef.current = null; 
       setError('백엔드 서버와 통신할 수 없어요. FastAPI 서버 실행 여부를 확인해 주세요.');
     } finally {
       setLoading(false);
@@ -112,7 +124,11 @@ export default function LoginModal() {
             {youtubeConnected ? '연결됨' : loginPending ? '인증 대기 중...' : '미연결'}
           </strong>
         </p>
-
+        {youtubeConnected && !startedConnected.current && (
+          <p className="modal-success">
+            로그인이 완료됐어요!
+          </p>
+        )}
         {error && <p className="modal-error">{error}</p>}
 
         {youtubeConnected ? (
