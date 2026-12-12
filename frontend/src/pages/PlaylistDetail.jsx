@@ -128,7 +128,7 @@ export default function PlaylistDetail() {
             <h3>플레이리스트 평가</h3>
             <div className="stars">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} className="icon-btn" onClick={() => setRating(n)} aria-label={`${n}점`}>
+                <button key={n} className="icon-btn" aria-pressed={n === rating} onClick={() => setRating(n)} aria-label={`${n}점`}>
                   <Star size={26} className={n <= rating ? 'star on' : 'star'} />
                 </button>
               ))}
@@ -195,6 +195,7 @@ export default function PlaylistDetail() {
                           <button
                             type="button"
                             className={`fb-btn ${mark === 'song' ? 'on-song' : ''}`}
+                            aria-pressed={mark === 'song'}
                             onClick={() => toggleMark(songId, 'song')}
                             title="곡이 마음에 들지 않아요 (앞으로 추천에서 제외)"
                           >
@@ -203,6 +204,7 @@ export default function PlaylistDetail() {
                           <button
                             type="button"
                             className={`fb-btn ${mark === 'context' ? 'on-context' : ''}`}
+                            aria-pressed={mark === 'context'}
                             onClick={() => hasContext && toggleMark(songId, 'context')}
                             disabled={!hasContext}
                             title={

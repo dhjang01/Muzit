@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from services.label_runtime import runtime
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from database import get_db
@@ -22,12 +23,12 @@ def list_labels():
     return label_catalog()
 
 
-@router.post("/recommendations/labels", dependencies=[Depends(require_test_session)])
-def suggest_labels(req: PlaylistBrief):
+@router.post("/recommendations/labels")
+async def suggest_labels(req: PlaylistBrief, response: Response, session_id: str = Depends(require_test_session)):
     brief = req.text.strip()
     if not brief:
         raise HTTPException(422, "분석할 문장을 입력해 주세요.")
-    return analyze_brief(brief)
+    return await runtime.analyze(session_id, brief, response, analyze_brief)
 
 
 class RecommendationRequest(BaseModel):

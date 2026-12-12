@@ -63,7 +63,9 @@ async function request(path, options = {}) {
         ? data.detail
         : data?.detail?.message || data?.message;
 
-    throw new Error(message || `요청에 실패했습니다. (${response.status})`);
+    const error = new Error(message || `요청에 실패했습니다. (${response.status})`);
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -77,8 +79,9 @@ export function getLabelCatalog() {
   return request('/recommendations/labels');
 }
 
-export function analyzeLabels(text) {
+export function analyzeLabels(text, signal) {
   return request('/recommendations/labels', {
+    signal,
     method: 'POST',
     body: JSON.stringify({ text }),
   });

@@ -5,6 +5,7 @@ from pathlib import Path
 import requests
 
 from .label_guidelines import LABEL_GUIDELINES
+from .label_runtime import check_deadline
 
 
 DICTIONARY = Path(__file__).with_name("melon_label_dictionary.json")
@@ -16,7 +17,10 @@ def judge_model():
     return os.getenv("OPENAI_LABEL_MODEL") or "gpt-4.1-mini-2025-04-14"
 
 
-def request_items(key, model, system, user, field, item, calls=None):
+def request_items(key, model, system, user, field, item, calls=None, *, options=None):
+    fields = {field: {"type": "array", "items": item}}
+    if options:
+        fields["alternatives"] = {"type": "array", "items": {"type": "string", "enum": list(options)}}
     response = requests.post(
         "https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {key}"},
@@ -28,18 +32,19 @@ def request_items(key, model, system, user, field, item, calls=None):
             ],
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "dictionary_check", "strict": True, "schema": {
-                    "type": "object", "additionalProperties": False, "required": [field],
-                    "properties": {field: {"type": "array", "items": item}},
+                    "type": "object", "additionalProperties": False, "required": list(fields),
+                    "properties": fields,
                 },
             }},
-        }, timeout=(5, 25),
+        }, timeout=check_deadline(),
     )
     response.raise_for_status()
     body = response.json()
     choice = body["choices"][0]
     if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
         raise ValueError("모델 응답 미완료")
-    result = json.loads(choice["message"]["content"])[field]
+    payload = json.loads(choice["message"]["content"])
+    result = payload[field]
     if not isinstance(result, list):
         raise ValueError("지원하지 않는 모델 응답")
     if calls is not None:
@@ -47,6 +52,11 @@ def request_items(key, model, system, user, field, item, calls=None):
         calls.append(dict(model=body["model"], prompt=usage["prompt_tokens"],
                           completion=usage["completion_tokens"], total=usage["total_tokens"],
                           cached=(usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0)))
+    if options:
+        choices = payload["alternatives"]
+        if not isinstance(choices, list) or any(i not in options for i in choices):
+            raise ValueError("잘못된 선택지")
+        return result, list(dict.fromkeys(choices))[:3]
     return result
 
 
@@ -63,7 +73,7 @@ def request_array(key, model, system, user, field, allowed=None, calls=None):
 
 
 def classify_sentence(sentence, labels, key, guidelines=LABEL_GUIDELINES, *, calls=None, pending=None,
-                      by_keyword=False):
+                      by_keyword=False, options=None, trace=None):
     ids = [row["id"] for row in labels]
     definitions = "\n".join(
         f"{row['id']} | {row['dimension']} | {row['label']} | {row['definition']}" for row in labels
@@ -77,9 +87,21 @@ def classify_sentence(sentence, labels, key, guidelines=LABEL_GUIDELINES, *, cal
             schema = {"type": "object", "additionalProperties": False, "required": ["keyword", "ids"],
                       "properties": {"keyword": {"type": "string", "enum": pending},
                                      "ids": {"type": "array", "items": {"type": "string", "enum": ids}}}}
-            rows = request_items(key, judge_model(), system, sentence, "matches", schema, calls)
+            if options:
+                system += (
+                    "\n먼저 기존 기준대로 matches를 판정합니다. 추측한 취향이나 대안은 matches에 절대 넣지 마세요. "
+                    "모든 ids가 비었을 때만 alternatives에 사용자가 직접 고를 서로 다른 방향의 선택지 최대 3개를 "
+                    "허용된 ID 중에서 제안하세요. 분위기를 우선하며 장르도 가능합니다. 배제된 조건이나 "
+                    "언급하지 않은 활동은 제안하지 마세요. 일치한 ID가 하나라도 있으면 alternatives는 빈 배열입니다."
+                )
+                rows, alternatives = request_items(key, judge_model(), system, sentence, "matches",
+                                                   schema, calls, options=options)
+            else:
+                rows = request_items(key, judge_model(), system, sentence, "matches", schema, calls)
             groups = {row["keyword"]: set(row["ids"]) for row in rows}
             if groups.keys() != set(pending) or len(rows) != len(groups) or any(v - set(ids) for v in groups.values()):
                 raise ValueError("보류 표현별 판정이 불완전합니다.")
+            if options and trace is not None:
+                trace["alternatives"] = [] if any(groups.values()) else [options[i] for i in alternatives]
             return groups
     return set(request_array(key, judge_model(), system, sentence, "ids", ids, calls))
