@@ -112,7 +112,7 @@ export default function LoginModal() {
         className="modal-box"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>나만의 플레이리스트 시작하기</h2>
+        <h2>Muzit 시작하기</h2>
         <p className="modal-desc">
           Google로 로그인하면 추천받은 곡을 내 YouTube 재생목록으로 저장할 수 있어요.
           로그인하지 않아도 추천까지는 사용할 수 있어요.
