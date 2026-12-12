@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from services.melon_classifier import LABELS, judge_model, request_array
 from services.label_replacements import replacement_groups
 from services.label_pipeline import analyze_sentence, EmbeddingUnavailable, get_matcher
-from services.recommender import ACTIVITY_LABELS, MOOD_LABELS, resolve_conditions
+from services.recommender import ACTIVITY_LABELS, LABEL_PROXY, MOOD_LABELS, TAG_NAMES, resolve_conditions
 
 
 @lru_cache(maxsize=1)
@@ -119,6 +119,8 @@ def analyze_brief(brief: str):
         "replacements": replacements,
         "alternatives": alternatives,
         "unsupported_conditions": list(dict.fromkeys([*trace["unsupported"], *unmatched])),
+        "approximated": [{"id": row["id"], "label": row["label"], "applied_as": TAG_NAMES[LABEL_PROXY[row["id"]]]}
+                         for row in labels if row["id"] in LABEL_PROXY],
         "activity_label": next((name for key, name in ACTIVITY_LABELS.items() if key in ids), None),
         "mood_label": next((name for key, name in MOOD_LABELS.items() if key in ids), None),
     }

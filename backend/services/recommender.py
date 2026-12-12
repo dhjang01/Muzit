@@ -9,6 +9,14 @@ TAG_NAMES = {**ACTIVITY_LABELS, **MOOD_LABELS}
 TAG_NAMES.update(study="집중", work="집중", drive="이동")
 GENRES = {"ost": ["OST"], "hiphop": ["랩/힙합"], "rock": ["록/메탈"], "rnb": ["R&B/Soul"], "soul": ["R&B/Soul"],
           "indie": ["인디음악"], "electronic": ["일렉트로니카", "EDM"], "pop": ["POP"]}
+# Labels without their own song score, applied through the score tag that their source tags were
+# folded into when songs.json was built (make_sample.py TAG_MAP). Rule: at least two of the label's
+# source tags fall into exactly one score tag. Evidence (source tags in that score tag / all):
+# walk→운동 4/5, sleep→휴식 10/12, read→집중 3/4, cafe→집중 2/8, warm→차분한 2/7,
+# relaxed→차분한 2/6, breakup→슬픈 2/5. Split or single-tag cases (comfort, refreshing, uplift)
+# and labels with no folded tags (time, season, weather, ...) stay as replacement questions.
+LABEL_PROXY = {"walk": "exercise", "sleep": "rest", "read": "focus", "cafe": "focus",
+               "warm": "calm", "relaxed": "calm", "breakup": "sad"}
 
 
 class RecommendationError(ValueError):
@@ -32,9 +40,10 @@ def resolve_conditions(activity, mood, label_ids):
             key = "sentimental"
         if key not in BY_ID:
             raise RecommendationError("지원하지 않는 추천 라벨이에요.")
-        if key in TAG_NAMES:
-            if TAG_NAMES[key] not in tags:
-                tags.append(TAG_NAMES[key])
+        tag = TAG_NAMES.get(LABEL_PROXY.get(key, key))
+        if tag:
+            if tag not in tags:
+                tags.append(tag)
             continue
         row = BY_ID[key]
         names = GENRES.get(key, [row["label"]] if row["dimension"] == "장르" else [])

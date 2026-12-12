@@ -1,0 +1,1382 @@
+{
+ "version": "v7_100",
+ "created": "2026-12-13",
+ "rules": {
+  "required": "사용자가 지금 원한다고 분명히 말한 조건에 대응하는 사전 라벨(54개 기준, 곡 점수 유무와 무관)",
+  "allowed": "같은 말에서 큐레이터가 함께 붙여도 틀렸다고 보기 어려운 인접 라벨. 정밀도에서 오답으로 세지 않음",
+  "forbidden": "제목·가사 속 단어, 부정·제외, 타인 취향, 과거 상황에서 나온 라벨. 붙으면 오탐",
+  "has_unsupported": "제목·가사·발매연도·곡 길이·BPM·가수·표지·장르 제외처럼 시스템이 적용할 수 없는 요구가 있으면 true. 판단이 갈리면 null(채점 제외)"
+ },
+ "sentences": [
+  {
+   "id": "A01",
+   "category": "A 지원 조건만",
+   "text": "퇴근길 지하철에서 들을 힙합",
+   "required": [
+    "commute",
+    "hiphop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A02",
+   "category": "A 지원 조건만",
+   "text": "러닝머신 뛸 때 들을 신나는 댄스곡",
+   "required": [
+    "exercise",
+    "energetic",
+    "dance"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A03",
+   "category": "A 지원 조건만",
+   "text": "시험 공부하면서 틀어 둘 클래식",
+   "required": [
+    "study",
+    "classical"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A04",
+   "category": "A 지원 조건만",
+   "text": "집에서 푹 쉬면서 들을 알앤비",
+   "required": [
+    "rest",
+    "rnb"
+   ],
+   "allowed": [
+    "relaxed"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A05",
+   "category": "A 지원 조건만",
+   "text": "보고서 쓰면서 집중할 수 있는 뉴에이지",
+   "required": [
+    "work",
+    "focus",
+    "new_age"
+   ],
+   "allowed": [
+    "study"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A06",
+   "category": "A 지원 조건만",
+   "text": "기분이 축 처질 때 듣는 슬픈 발라드",
+   "required": [
+    "sad",
+    "ballad"
+   ],
+   "allowed": [
+    "comfort"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A07",
+   "category": "A 지원 조건만",
+   "text": "드라이브할 때 크게 틀 록",
+   "required": [
+    "drive",
+    "rock"
+   ],
+   "allowed": [
+    "energetic"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A08",
+   "category": "A 지원 조건만",
+   "text": "차분한 인디 음악 추천해줘",
+   "required": [
+    "calm",
+    "indie"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A09",
+   "category": "A 지원 조건만",
+   "text": "헬스장에서 들을 EDM",
+   "required": [
+    "exercise",
+    "electronic"
+   ],
+   "allowed": [
+    "energetic",
+    "dance"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A10",
+   "category": "A 지원 조건만",
+   "text": "잠들기 전에 듣는 잔잔한 음악",
+   "required": [
+    "sleep",
+    "calm"
+   ],
+   "allowed": [
+    "relaxed",
+    "rest"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A11",
+   "category": "A 지원 조건만",
+   "text": "책 읽으면서 들을 재즈",
+   "required": [
+    "read",
+    "jazz"
+   ],
+   "allowed": [
+    "focus",
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A12",
+   "category": "A 지원 조건만",
+   "text": "신나는 팝송 틀어줘",
+   "required": [
+    "energetic",
+    "pop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A13",
+   "category": "A 지원 조건만",
+   "text": "버스 타고 출근할 때 들을 OST",
+   "required": [
+    "commute",
+    "ost"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A14",
+   "category": "A 지원 조건만",
+   "text": "코딩할 때 듣기 좋은 일렉트로닉",
+   "required": [
+    "work",
+    "electronic"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A15",
+   "category": "A 지원 조건만",
+   "text": "따뜻한 느낌의 소울 음악",
+   "required": [
+    "warm",
+    "soul"
+   ],
+   "allowed": [
+    "rnb"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A16",
+   "category": "A 지원 조건만",
+   "text": "편안하게 쉬고 싶을 때 들을 발라드",
+   "required": [
+    "relaxed",
+    "rest",
+    "ballad"
+   ],
+   "allowed": [
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A17",
+   "category": "A 지원 조건만",
+   "text": "이별한 날 혼자 들을 노래",
+   "required": [
+    "breakup"
+   ],
+   "allowed": [
+    "sad"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A18",
+   "category": "A 지원 조건만",
+   "text": "요가할 때 틀 차분한 뉴에이지",
+   "required": [
+    "exercise",
+    "calm",
+    "new_age"
+   ],
+   "allowed": [
+    "relaxed",
+    "rest"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A19",
+   "category": "A 지원 조건만",
+   "text": "집중력 올려 주는 음악",
+   "required": [
+    "focus"
+   ],
+   "allowed": [
+    "study",
+    "work"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "A20",
+   "category": "A 지원 조건만",
+   "text": "엑셀로 정산하면서 틀어 둘 노래",
+   "required": [
+    "work"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 3의 '당직표 짜면서' 유형 변형"
+  },
+  {
+   "id": "B01",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "눈 내리는 겨울 저녁에 틀 차분한 발라드",
+   "required": [
+    "winter",
+    "evening",
+    "calm",
+    "ballad"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 7 실패 사례('겨울에 틀 차분한 발라드') 변형"
+  },
+  {
+   "id": "B02",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "늦은 밤에 혼자 듣는 힙합",
+   "required": [
+    "night",
+    "hiphop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 7 실패 사례('밤에 듣는 힙합') 변형"
+  },
+  {
+   "id": "B03",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "비 오는 날 창가에서 들을 재즈",
+   "required": [
+    "rain",
+    "jazz"
+   ],
+   "allowed": [
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B04",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "꽃집에서 틀어 둘 부드러운 재즈 연주곡",
+   "required": [
+    "store",
+    "jazz",
+    "instrumental"
+   ],
+   "allowed": [
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 3의 '안경원에서 틀 … 재즈 연주곡' 변형"
+  },
+  {
+   "id": "B05",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "아침에 일어나서 들을 청량한 노래",
+   "required": [
+    "morning",
+    "refreshing"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B06",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "새벽 감성 터지는 인디",
+   "required": [
+    "dawn",
+    "sentimental",
+    "indie"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B07",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "카페에서 작업할 때 틀 어쿠스틱",
+   "required": [
+    "cafe",
+    "work",
+    "acoustic"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B08",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "봄에 꽃구경 가면서 들을 설레는 노래",
+   "required": [
+    "spring",
+    "flutter"
+   ],
+   "allowed": [
+    "walk",
+    "travel"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B09",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "여름 바닷가로 여행 갈 때 들을 신나는 노래",
+   "required": [
+    "summer",
+    "travel",
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B10",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "가을에 혼자 산책하면서 들을 감성적인 노래",
+   "required": [
+    "autumn",
+    "walk",
+    "sentimental"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B11",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "피아노 연주곡만 모아서 들려줘",
+   "required": [
+    "piano",
+    "instrumental"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 4·5의 복합 구절 '피아노 연주곡' 변형"
+  },
+  {
+   "id": "B12",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "몽환적인 분위기의 일렉트로닉",
+   "required": [
+    "dreamy",
+    "electronic"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B13",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "지친 하루 끝에 위로가 되는 노래",
+   "required": [
+    "comfort"
+   ],
+   "allowed": [
+    "rest",
+    "calm",
+    "evening"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B14",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "옛날 생각나는 추억의 노래",
+   "required": [
+    "nostalgia"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B15",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "사랑 고백할 때 틀 노래",
+   "required": [
+    "love"
+   ],
+   "allowed": [
+    "flutter"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B16",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "스트레스 확 풀리는 노래",
+   "required": [
+    "stress_relief"
+   ],
+   "allowed": [
+    "energetic",
+    "uplift"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B17",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "기분 전환이 필요할 때 들을 팝",
+   "required": [
+    "uplift",
+    "pop"
+   ],
+   "allowed": [
+    "energetic"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B18",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "오후에 나른할 때 깨워 줄 신나는 곡",
+   "required": [
+    "afternoon",
+    "energetic"
+   ],
+   "allowed": [
+    "uplift"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B19",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "어쿠스틱 기타 소리가 좋은 잔잔한 곡",
+   "required": [
+    "acoustic",
+    "calm"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "B20",
+   "category": "B 점수 없는 라벨 포함",
+   "text": "크리스마스 즈음 겨울 분위기 나는 따뜻한 노래",
+   "required": [
+    "winter",
+    "warm"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "C01",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "출근하면서 들을만한 신나는거",
+   "required": [
+    "commute",
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "띄어쓰기 생략"
+  },
+  {
+   "id": "C02",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "비오는날 듣기좋은 노래",
+   "required": [
+    "rain"
+   ],
+   "allowed": [
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "띄어쓰기 생략"
+  },
+  {
+   "id": "C03",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "운동하면서 듣는 힙합 ㄱㄱ",
+   "required": [
+    "exercise",
+    "hiphop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "구어체"
+  },
+  {
+   "id": "C04",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "잔잔하게 공부할 때 틀어놓을 거",
+   "required": [
+    "calm",
+    "study"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "부사형"
+  },
+  {
+   "id": "C05",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "차 몰고 갈 때 들을 뉴에이지",
+   "required": [
+    "drive",
+    "new_age"
+   ],
+   "allowed": [
+    "commute"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 7 실패 사례('차를 몰 때') 변형"
+  },
+  {
+   "id": "C06",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "잘때 들을 노래 추천좀",
+   "required": [
+    "sleep"
+   ],
+   "allowed": [
+    "rest",
+    "calm"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "띄어쓰기 생략"
+  },
+  {
+   "id": "C07",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "산책할때 듣기 좋은 팝송",
+   "required": [
+    "walk",
+    "pop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "띄어쓰기 생략"
+  },
+  {
+   "id": "C08",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "신나게 춤출 수 있는 노래",
+   "required": [
+    "energetic",
+    "dance"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "부사형"
+  },
+  {
+   "id": "C09",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "공부할떄 듣는 클래식",
+   "required": [
+    "study",
+    "classical"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "오타(떄)"
+  },
+  {
+   "id": "C10",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "드라이브 하면서 들을 락",
+   "required": [
+    "drive",
+    "rock"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "'락' 표기"
+  },
+  {
+   "id": "C11",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "편안하게 힐링되는 음악",
+   "required": [
+    "relaxed",
+    "comfort"
+   ],
+   "allowed": [
+    "calm",
+    "rest"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "부사형"
+  },
+  {
+   "id": "C12",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "퇴근 길에 들을 알엔비",
+   "required": [
+    "commute",
+    "rnb"
+   ],
+   "allowed": [
+    "soul"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "'퇴근 길' 띄어쓰기, '알엔비' 표기"
+  },
+  {
+   "id": "C13",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "따뜻하게 쉬고 싶어 노래 좀",
+   "required": [
+    "warm",
+    "rest"
+   ],
+   "allowed": [
+    "relaxed"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "부사형"
+  },
+  {
+   "id": "C14",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "달리기 할 때 들을 신나는 노래",
+   "required": [
+    "exercise",
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "C15",
+   "category": "C 활용형·구어체·띄어쓰기",
+   "text": "독서하면서 듣는 피아노곡",
+   "required": [
+    "read",
+    "piano"
+   ],
+   "allowed": [
+    "instrumental",
+    "focus"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "D01",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "제목에 '바다'가 들어가는 신나는 노래",
+   "required": [
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "summer",
+    "travel"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D02",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "제목에 '밤'이 들어간 차분한 재즈",
+   "required": [
+    "calm",
+    "jazz"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "night"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D03",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "가사에 '비'가 나오는 발라드",
+   "required": [
+    "ballad"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "rain"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D04",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "2010년대에 나온 신나는 댄스곡",
+   "required": [
+    "energetic",
+    "dance"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D05",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "곡 길이 3분 이내로, 운동할 때 들을 노래",
+   "required": [
+    "exercise"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D06",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "아이유 노래 중에 잔잔한 거",
+   "required": [
+    "calm"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": "특정 가수"
+  },
+  {
+   "id": "D07",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "제목이 '여름'으로 시작하는 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [
+    "summer"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D08",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "가사에 '사랑해'가 들어가는 설레는 노래",
+   "required": [
+    "flutter"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "love"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D09",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "제목에 '밤'이 들어간 노래면 좋겠고, 실제로 밤에 산책하면서 들을 거야",
+   "required": [
+    "night",
+    "walk"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": "실험 6의 제목·청취 대조쌍 유형"
+  },
+  {
+   "id": "D10",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "BPM 128 정도 되는 운동용 EDM",
+   "required": [
+    "exercise",
+    "electronic"
+   ],
+   "allowed": [
+    "energetic"
+   ],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D11",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "앨범 커버가 파란색인 청량한 노래",
+   "required": [
+    "refreshing"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D12",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "제목에 '카페'가 들어가는 힙합",
+   "required": [
+    "hiphop"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "cafe"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D13",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "이동 중에 들을 건 아니고 제목에 '출근'이 들어간 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [
+    "commute"
+   ],
+   "has_unsupported": true,
+   "note": "실험 7 실패 사례(10번) 변형"
+  },
+  {
+   "id": "D14",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "5분 넘는 긴 피아노 연주곡",
+   "required": [
+    "piano",
+    "instrumental"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "D15",
+   "category": "D 제목·가사·메타데이터 혼합",
+   "text": "가사에 '겨울'이 나오는데 신나는 노래",
+   "required": [
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "winter"
+   ],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "E01",
+   "category": "E 부정·무관·타인·과거",
+   "text": "발라드 말고 신나는 록",
+   "required": [
+    "energetic",
+    "rock"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "ballad"
+   ],
+   "has_unsupported": true,
+   "note": "장르 제외는 적용 불가로 안내"
+  },
+  {
+   "id": "E02",
+   "category": "E 부정·무관·타인·과거",
+   "text": "친구는 힙합 좋아하는데 나는 잔잔한 재즈가 좋아",
+   "required": [
+    "calm",
+    "jazz"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "hiphop"
+   ],
+   "has_unsupported": false,
+   "note": "타인 취향"
+  },
+  {
+   "id": "E03",
+   "category": "E 부정·무관·타인·과거",
+   "text": "어제 운동할 때 들은 건 지겨우니까 오늘은 공부할 때 들을 노래",
+   "required": [
+    "study"
+   ],
+   "allowed": [
+    "focus"
+   ],
+   "forbidden": [
+    "exercise"
+   ],
+   "has_unsupported": null,
+   "note": "과거 상황"
+  },
+  {
+   "id": "E04",
+   "category": "E 부정·무관·타인·과거",
+   "text": "곡 길이는 상관없고 드라이브할 때 들을 노래",
+   "required": [
+    "drive"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 7 '길이는 아무래도 좋아' 유형 변형"
+  },
+  {
+   "id": "E05",
+   "category": "E 부정·무관·타인·과거",
+   "text": "장르는 아무거나 괜찮고 차분한 느낌이면 돼",
+   "required": [
+    "calm"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "무관 조건"
+  },
+  {
+   "id": "E06",
+   "category": "E 부정·무관·타인·과거",
+   "text": "누가 불렀는지는 상관없어, 신나는 팝",
+   "required": [
+    "energetic",
+    "pop"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 8 21번 유형 변형"
+  },
+  {
+   "id": "E07",
+   "category": "E 부정·무관·타인·과거",
+   "text": "슬픈 노래는 빼고 설레는 노래",
+   "required": [
+    "flutter"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "sad"
+   ],
+   "has_unsupported": null,
+   "note": "분위기 제외"
+  },
+  {
+   "id": "E08",
+   "category": "E 부정·무관·타인·과거",
+   "text": "엄마가 좋아하는 트로트 말고 내가 들을 인디",
+   "required": [
+    "indie"
+   ],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": "타인 취향 + 장르 제외"
+  },
+  {
+   "id": "E09",
+   "category": "E 부정·무관·타인·과거",
+   "text": "작년 여름 여행 때 들었던 노래 말고 지금 출근길에 들을 노래",
+   "required": [
+    "commute"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "summer",
+    "travel"
+   ],
+   "has_unsupported": null,
+   "note": "과거 상황"
+  },
+  {
+   "id": "E10",
+   "category": "E 부정·무관·타인·과거",
+   "text": "악기 구성은 아무래도 괜찮고 신나는 곡이면 돼",
+   "required": [
+    "energetic"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "piano",
+    "instrumental",
+    "acoustic"
+   ],
+   "has_unsupported": false,
+   "note": "실험 4 46번 유형 변형"
+  },
+  {
+   "id": "E11",
+   "category": "E 부정·무관·타인·과거",
+   "text": "시끄러운 EDM은 싫고 차분한 클래식",
+   "required": [
+    "calm",
+    "classical"
+   ],
+   "allowed": [],
+   "forbidden": [
+    "electronic"
+   ],
+   "has_unsupported": true,
+   "note": "장르 제외"
+  },
+  {
+   "id": "E12",
+   "category": "E 부정·무관·타인·과거",
+   "text": "운동할 때 말고 쉴 때 들을 노래",
+   "required": [
+    "rest"
+   ],
+   "allowed": [
+    "relaxed",
+    "calm"
+   ],
+   "forbidden": [
+    "exercise"
+   ],
+   "has_unsupported": null,
+   "note": "활동 부정"
+  },
+  {
+   "id": "E13",
+   "category": "E 부정·무관·타인·과거",
+   "text": "삼십 분 동안 달리기할 때 들을 노래",
+   "required": [
+    "exercise"
+   ],
+   "allowed": [
+    "energetic"
+   ],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": "실험 7 44번 유형(활동 시간을 곡 길이로 오인) 변형"
+  },
+  {
+   "id": "E14",
+   "category": "E 부정·무관·타인·과거",
+   "text": "동생이 공부할 때 듣는 음악 말고 나는 자기 전에 들을 노래",
+   "required": [
+    "sleep"
+   ],
+   "allowed": [
+    "rest",
+    "calm"
+   ],
+   "forbidden": [
+    "study"
+   ],
+   "has_unsupported": null,
+   "note": "타인 상황"
+  },
+  {
+   "id": "E15",
+   "category": "E 부정·무관·타인·과거",
+   "text": "밤이든 낮이든 상관없고 집중 잘 되는 음악",
+   "required": [
+    "focus"
+   ],
+   "allowed": [
+    "study",
+    "work"
+   ],
+   "forbidden": [
+    "night"
+   ],
+   "has_unsupported": false,
+   "note": "무관 조건"
+  },
+  {
+   "id": "F01",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "아무 노래나 틀어줘",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "F02",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "느낌 있는 곡",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": null,
+   "note": "실험 2 무라벨 사례"
+  },
+  {
+   "id": "F03",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "빨래 개면서 들을 노래",
+   "required": [],
+   "allowed": [
+    "work",
+    "rest"
+   ],
+   "forbidden": [],
+   "has_unsupported": null,
+   "note": "실험 2 '양말 개면서' 유형 변형"
+  },
+  {
+   "id": "F04",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "정확히 120 BPM인 곡만",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F05",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "후렴에 '안녕'이라는 말이 꼭 나오는 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F06",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "BTS 노래만 틀어줘",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F07",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "2005년에 발매된 곡",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F08",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "제목이 세 글자인 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F09",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "요즘 유행하는 노래",
+   "required": [],
+   "allowed": [
+    "pop"
+   ],
+   "forbidden": [],
+   "has_unsupported": null,
+   "note": ""
+  },
+  {
+   "id": "F10",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "노래 추천해줘",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  },
+  {
+   "id": "F11",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "앨범 표지가 고양이인 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F12",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "라이브 버전으로만 들려줘",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F13",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "남자 가수가 부른 노래",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F14",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "4분 이하 곡으로만",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": true,
+   "note": ""
+  },
+  {
+   "id": "F15",
+   "category": "F 음악 조건 없음·지원 불가만",
+   "text": "음 뭐 듣지",
+   "required": [],
+   "allowed": [],
+   "forbidden": [],
+   "has_unsupported": false,
+   "note": ""
+  }
+ ]
+}

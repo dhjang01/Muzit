@@ -3,10 +3,13 @@
 Run from backend: python -m unittest discover -s tests
 The model responses are deterministic fixtures. No API key or model download is required.
 """
+import ast
 import asyncio
 import json
 import os
+import re
 import unittest
+from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
@@ -16,6 +19,10 @@ from services.label_runtime import LabelRuntime, skip_cache, stage
 from services import label_pipeline as pipeline
 from services.playlist_labels import analyze_brief, label_catalog
 from services.label_replacements import RULES, replacement_groups
+from services.melon_classifier import LABELS
+from services.recommender import LABEL_PROXY, TAG_NAMES, resolve_conditions
+
+MAKE_SAMPLE = Path(__file__).resolve().parents[2] / "make_sample.py"
 
 
 class PlaylistLabelRoutingTests(unittest.TestCase):
@@ -98,21 +105,32 @@ class PlaylistLabelRoutingTests(unittest.TestCase):
                 self.assertEqual([row["id"] for row in group["options"]], list(targets))
                 self.assertTrue(set(targets) <= available)
 
-    def test_walking_retains_calm_and_only_asks_about_walk(self):
+    def test_walking_is_applied_through_the_score_tag_it_was_folded_into(self):
         response = self.analyze("산책할 때 들을 차분한 노래", [
             {"role": "intent", "keyword": "산책", "evidence": "산책할 때"},
             {"role": "intent", "keyword": "차분한", "evidence": "차분한 노래"}])
-        self.assertEqual(response["applicable_label_ids"], ["calm"])
-        group, = response["replacements"]
-        self.assertEqual(group["id"], "walk")
-        self.assertEqual([row["id"] for row in group["options"]], ["rest", "exercise", "commute"])
+        self.assertEqual(response["applicable_label_ids"], ["walk", "calm"])
+        self.assertEqual(response["replacements"], [])
+        self.assertEqual(response["approximated"], [{"id": "walk", "label": "산책", "applied_as": "운동"}])
         self.assertEqual(response["alternatives"], [])
 
+    def test_unscored_label_keeps_its_question_with_a_preselected_option(self):
+        response = self.analyze("비 오는 날 들을 신나는 노래", [
+            {"role": "intent", "keyword": "비 오는 날", "evidence": "비 오는 날"},
+            {"role": "intent", "keyword": "신나는", "evidence": "신나는 노래"}])
+        self.assertEqual(response["applicable_label_ids"], ["energetic"])
+        group, = response["replacements"]
+        self.assertEqual(group["id"], "rain")
+        # The explicit mood is kept, so only the non-mood option remains and is preselected.
+        self.assertEqual([row["id"] for row in group["options"]], ["focus"])
+        self.assertEqual(group["default"], "focus")
+
     def test_multiple_missing_labels_never_override_an_explicit_mood(self):
-        groups = replacement_groups({"breakup", "piano", "energetic"}, label_catalog())
-        self.assertEqual({group["id"] for group in groups}, {"breakup", "piano"})
+        groups = replacement_groups({"nostalgia", "piano", "energetic"}, label_catalog())
+        self.assertEqual({group["id"] for group in groups}, {"nostalgia", "piano"})
         options = {g["id"]: [row["id"] for row in g["options"]] for g in groups}
-        self.assertEqual(options["breakup"], [])
+        self.assertEqual(options["nostalgia"], [])
+        self.assertIsNone(next(g for g in groups if g["id"] == "nostalgia")["default"])
         self.assertEqual(options["piano"], ["classical", "jazz", "new_age"])
 
     def test_exact_and_unsupported_conditions_skip_both_models_after_extraction(self):
@@ -145,6 +163,142 @@ class PlaylistLabelRoutingTests(unittest.TestCase):
         self.assertEqual(judge.call_args.kwargs["pending"], ["숨 돌릴"])
         self.assertEqual(set(response["applicable_label_ids"]), {accepted, fallback})
 
+    # ---- source-tag aliases (no embedding model for reviewed dictionary terms) ----
+    def test_inflected_source_tags_skip_the_embedding_model(self):
+        with patch.object(pipeline, "get_matcher") as embed, patch.object(pipeline, "classify_sentence") as judge:
+            response = self.analyze("출근길에 잔잔하게 밤산책 느낌으로", [
+                {"role": "intent", "keyword": "출근길에", "evidence": "출근길에"},
+                {"role": "intent", "keyword": "잔잔하게", "evidence": "잔잔하게"},
+                {"role": "intent", "keyword": "밤산책", "evidence": "밤산책"}])
+        embed.assert_not_called()
+        judge.assert_not_called()
+        self.assertEqual(set(response["applicable_label_ids"]), {"commute", "calm", "walk"})
+        self.assertEqual([g["id"] for g in response["replacements"]], ["night"])
+
+    def test_alias_lookup_only_strips_endings_down_to_a_known_term(self):
+        cases = {"운동할": ["exercise"], "새벽에": ["dawn"], "따뜻하게": ["warm"], "비오는 날에": ["rain"],
+                 "신나게": ["energetic"], "피아노연주곡": ["piano", "instrumental"],
+                 "비행기": [], "휴가": [], "도로": [], "똥 쌀 때": []}
+        for keyword, ids in cases.items():
+            with self.subTest(keyword=keyword):
+                self.assertEqual(pipeline.alias_ids(keyword), ids)
+
+    # ---- sentence scan, used only when nothing else survived ----
+    def test_scan_recovers_conditions_when_extraction_returns_nothing(self):
+        response = self.analyze("비 오는 날 카페에서 들을 잔잔한 노래", [])
+        self.assertEqual(set(response["applicable_label_ids"]), {"cafe", "calm"})
+        group, = response["replacements"]
+        self.assertEqual((group["id"], group["default"]), ("rain", "focus"))
+
+    def test_scan_stays_off_for_negation_other_people_and_titles(self):
+        for sentence in ["친구가 좋아하는 신나는 노래 말고", "제목에 비가 들어가는 노래", "어제 운동할 때 들었던 곡"]:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(self.analyze(sentence, [])["labels"], [])
+
+    def test_scan_respects_word_boundaries_for_single_syllable_terms(self):
+        self.assertEqual(pipeline.scan_aliases("비행기 안에서 들을 곡"), [])
+        self.assertEqual(pipeline.scan_aliases("밤양갱 같은 노래"), [])
+        self.assertEqual([h["ids"] for h in pipeline.scan_aliases("밤에 들을 록 음악")], [["night"], ["rock"]])
+
+    def test_scan_does_not_add_to_a_successful_extraction(self):
+        response = self.analyze("운동할 때 밤에 들을 곡", [
+            {"role": "intent", "keyword": "운동", "evidence": "운동할 때"}])
+        self.assertEqual(response["applicable_label_ids"], ["exercise"])
+        self.assertEqual(response["replacements"], [])
+
+    # ---- ④ extraction grounding ----
+    def test_spacing_changed_by_the_extractor_is_not_discarded(self):
+        response = self.analyze("비 오는 날 들을 신나는 노래", [
+            {"role": "intent", "keyword": "비오는 날", "evidence": "비오는 날"},
+            {"role": "intent", "keyword": "신나는", "evidence": "신나는 노래"}])
+        self.assertEqual(response["applicable_label_ids"], ["energetic"])
+        self.assertEqual([g["id"] for g in response["replacements"]], ["rain"])
+
+    def test_evidence_spanning_two_clauses_falls_back_to_the_keyword(self):
+        response = self.analyze("카페에서 들을 잔잔한 노래", [
+            {"role": "intent", "keyword": "잔잔한", "evidence": "카페에서 잔잔한"}])
+        self.assertIn("calm", response["applicable_label_ids"])
+
+    def test_text_that_is_not_in_the_sentence_is_still_discarded(self):
+        self.assertIsNone(pipeline.ground_item("비행기에서 들을 곡", {"evidence": "바닷가에서", "keyword": "바다"}))
+        self.assertEqual(pipeline.ground_item("비 오는 날 들을 곡", {"evidence": "비오는 날", "keyword": "비오는 날"}),
+                         ("비 오는 날", "비 오는 날"))
+
+    # ---- ⑤ judge ----
+    def test_malformed_judge_answer_keeps_confirmed_labels(self):
+        with patch.object(pipeline, "get_matcher") as embed, patch.object(
+            pipeline, "classify_sentence", side_effect=ValueError("bad answer")
+        ), patch.object(pipeline, "skip_cache") as no_cache:
+            embed.return_value.match.return_value = ("rest", 0.1)
+            response = self.analyze("운동할 때 숨 돌릴 때 들을 곡", [
+                {"role": "intent", "keyword": "운동", "evidence": "운동할 때"},
+                {"role": "intent", "keyword": "숨 돌릴", "evidence": "숨 돌릴 때"}])
+        self.assertEqual(response["applicable_label_ids"], ["exercise"])
+        self.assertEqual(response["unsupported_conditions"], ["숨 돌릴"])
+        no_cache.assert_called_once()
+
+    def test_network_errors_from_the_judge_still_surface(self):
+        import requests
+        with patch.object(pipeline, "get_matcher") as embed, patch.object(
+            pipeline, "classify_sentence", side_effect=requests.ConnectionError()
+        ), self.assertRaises(HTTPException) as raised:
+            embed.return_value.match.return_value = ("rest", 0.1)
+            self.analyze("숨 돌릴 때 들을 곡", [{"role": "intent", "keyword": "숨 돌릴", "evidence": "숨 돌릴 때"}])
+        self.assertEqual(raised.exception.status_code, 502)
+
+    def test_judge_sees_the_sentence_with_only_the_title_masked(self):
+        with patch.object(pipeline, "get_matcher") as embed, patch.object(
+            pipeline, "classify_sentence", return_value={"숨 돌릴": ["rest"]}
+        ) as judge:
+            embed.return_value.match.return_value = ("rest", 0.1)
+            self.analyze("제목에 바다가 들어간, 숨 돌릴 때 들을 곡", [
+                {"role": "title", "keyword": "바다", "evidence": "제목에 바다가 들어간"},
+                {"role": "intent", "keyword": "숨 돌릴", "evidence": "숨 돌릴 때"}])
+        context = judge.call_args.args[0]
+        self.assertNotIn("바다", context)
+        self.assertEqual(context, pipeline.MASK + ", 숨 돌릴 때 들을 곡")
+
+
+class JudgeAnswerTests(unittest.TestCase):
+    def test_partial_or_repeated_rows_are_merged_instead_of_failing(self):
+        from services import melon_classifier
+        rows = [{"keyword": "숨 돌릴", "ids": ["rest"]}, {"keyword": "숨 돌릴", "ids": ["calm"]}]
+        trace = {}
+        with patch.object(melon_classifier, "request_items", return_value=(rows, [])):
+            groups = melon_classifier.classify_sentence("문장", LABELS, "k", pending=["숨 돌릴", "똥 쌀 때"],
+                                                        by_keyword=True, options={"calm": {}}, trace=trace)
+        self.assertEqual(groups, {"숨 돌릴": {"rest", "calm"}, "똥 쌀 때": set()})
+        self.assertEqual(trace["judge_unanswered"], ["똥 쌀 때"])
+
+
+class LabelProxyTests(unittest.TestCase):
+    def test_proxied_labels_use_a_score_tag_and_are_catalog_applicable(self):
+        tags, groups, unmatched = resolve_conditions(None, None, ["walk", "warm", "breakup", "sleep"])
+        self.assertEqual((tags, groups, unmatched), (["운동", "차분한", "슬픈", "휴식"], [], []))
+        applicable = {row["id"] for row in label_catalog() if row["applicable"]}
+        self.assertTrue(set(LABEL_PROXY) <= applicable)
+        self.assertFalse(set(LABEL_PROXY) & set(RULES))
+
+    @unittest.skipUnless(MAKE_SAMPLE.exists(), "make_sample.py is not in this checkout")
+    def test_proxy_table_matches_how_song_scores_were_built(self):
+        """At least two source tags of the label were folded into exactly one score tag."""
+        source = MAKE_SAMPLE.read_text(encoding="utf-8")
+        start = source.index("TAG_MAP = {")
+        tag_map = ast.literal_eval(source[start + len("TAG_MAP = "):source.index("\n}\n", start) + 2])
+        norm = lambda t: re.sub(r"[\s_]+", "", t).lower()
+        folded = {}
+        for score_tag, terms in tag_map.items():
+            for term in terms:
+                folded.setdefault(norm(term), set()).add(score_tag)
+        derived = {}
+        for row in LABELS:
+            if row["id"] in TAG_NAMES or row["dimension"] == "장르":
+                continue
+            hits = [t for term in row["source_tags"] for t in folded.get(norm(term), ())]
+            if len(hits) >= 2 and len(set(hits)) == 1:
+                derived[row["id"]] = hits[0]
+        self.assertEqual(derived, {key: TAG_NAMES[target] for key, target in LABEL_PROXY.items()})
+
 
 class CombinedJudgeTests(unittest.TestCase):
     def analyze(self, ids, alternatives):
@@ -155,14 +309,14 @@ class CombinedJudgeTests(unittest.TestCase):
                 patch.object(pipeline, "request_items", return_value=items), \
                 patch.object(pipeline, "get_matcher") as matcher, \
                 patch("services.melon_classifier.requests.post") as post:
-            matcher.return_value.match.return_value = ("walk", 0.1)
+            matcher.return_value.match.return_value = ("night", 0.1)
             post.return_value.json.return_value = {"choices": [
                 {"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]}
             result = analyze_brief(term + " 듣기 좋은 노래")
             post.assert_called_once()
             schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
             self.assertEqual(schema["required"], ["matches", "alternatives"])
-            self.assertNotIn("walk", schema["properties"]["alternatives"]["items"]["enum"])
+            self.assertNotIn("night", schema["properties"]["alternatives"]["items"]["enum"])
             return result
 
     def test_alternatives_are_deduplicated_and_never_auto_selected(self):
