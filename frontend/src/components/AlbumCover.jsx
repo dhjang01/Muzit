@@ -170,6 +170,12 @@ export function pickColors(tags) {
   return DEFAULT_COLORS;
 }
 
+// PersonaCover 등 기존 호출부 호환용: [색1, 색2, 글자색] 반환
+export function pickPalette(tags) {
+  const [c1, c2] = pickColors(tags);
+  return [c1, c2, pickTextColor(c1, c2)];
+}
+
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo.png`;             // Result (중앙)
 const LOGO_WHITE_SRC = `${import.meta.env.BASE_URL}logo_white.png`; // Playlists / PlaylistDetail (좌측 상단)
 
