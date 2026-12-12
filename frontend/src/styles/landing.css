@@ -33,17 +33,9 @@
   overflow: hidden;
 }
 
-.lc-cover-logo {
-  width: 50%;
-  height: 50%;
-  transform: scale(1.8); 
-  transform-origin: center;
-  object-fit: contain;
-  pointer-events: none;
+.lc-cover svg {
+  animation: discSpin 4s linear infinite;
 }
-
-
-
 
 @keyframes discSpin {
   to { transform: rotate(360deg); }
@@ -224,5 +216,7 @@
 
 @keyframes logoPop { 50% { transform: scale(1.35); } }
 
-.landing[data-splash] .lc-cover-logo { opacity: 0; }
-.lc-cover-logo { transition: opacity 0.6s; }
+/* 스플래시 동안 커버의 글자와 아이콘 숨김 */
+.landing[data-splash] .lc-cover span { opacity: 0; }
+.landing[data-splash] .lc-cover svg { opacity: 0; animation: none; }
+.lc-cover svg { transition: opacity 0.6s; }

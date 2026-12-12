@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-// import { Disc3 } from 'lucide-react';
-const LOGO_SRC = `${import.meta.env.BASE_URL}intro_logo_white.png`;
+import { Disc3 } from 'lucide-react';
 import { MENUS } from '../data/menus.js';
 import Splash from '../components/Splash.jsx';
 import LogoutModal from '../components/LogoutModal.jsx';
@@ -80,10 +79,8 @@ export default function Landing() {
         </div>
         {/* 나중에 로고 이미지로 교체 */}
         <div className="lc-cover">
-          <img src={LOGO_SRC} alt="" draggable={false} className="lc-cover-logo" />
+          <Disc3 size="50%" strokeWidth={1.2} />
           <span ref={logoRef}>Muzit</span>
-          {/* <Disc3 size="50%" strokeWidth={1.2} />
-          <span ref={logoRef}>Muzit</span> */}
         </div>
       </div>
 
