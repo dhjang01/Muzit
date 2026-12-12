@@ -1,11 +1,12 @@
 """Natural-language playlist requests, from keyword extraction to label IDs."""
+import json
 import os
 import re
 import unicodedata
 from threading import Lock
 
-from .label_runtime import stage
-from .melon_classifier import LABELS, classify_sentence, request_items
+from .label_runtime import skip_cache, stage
+from .melon_classifier import DICTIONARY, LABELS, classify_sentence, request_items
 
 THRESHOLD = 0.5359503626823425
 REPO = "BM-K/KoSimCSE-roberta-multitask"
@@ -68,6 +69,71 @@ def label_key(text):
 
 
 LABEL_NAMES = {label_key(row["label"]): row["id"] for row in LABELS}
+COMPOUND_TAGS = json.loads(DICTIONARY.read_text(encoding="utf-8")).get("compound_tags", {})
+
+
+def alias_key(text):
+    return re.sub(r"[\s_·]", "", label_key(text))
+
+
+def _alias_index():
+    """Label names, their reviewed source tags and compound tags, keyed without spaces."""
+    index = {}
+    for row in LABELS:
+        for term in (row["label"], *row["source_tags"]):
+            index.setdefault(alias_key(term), [row["id"]])
+    for term, ids in COMPOUND_TAGS.items():
+        index.setdefault(alias_key(term), list(ids))
+    return index
+
+
+ALIASES = _alias_index()
+# Endings that the extractor copies with the condition ("운동할", "출근길에", "잔잔하게").
+# Stripped one at a time and only kept when the remaining stem is itself a known alias.
+_ENDING = re.compile(r"(?:하면서|하면|하며|하는|하고|하게|해서|할때|할|때|게|에서|에는|에|으로|로|을|를|은|는|"
+                     r"이|가|의|도|중|용|길)$")
+
+
+def alias_ids(keyword):
+    key = alias_key(keyword)
+    while key:
+        for candidate in (key, key + "한"):
+            if candidate in ALIASES:
+                return ALIASES[candidate]
+        stripped = _ENDING.sub("", key)
+        if stripped == key:
+            return []
+        key = stripped
+    return []
+
+
+def _alias_pattern():
+    terms = sorted((t for t in ALIASES if t), key=len, reverse=True)
+    body = "|".join(r"\s*".join(map(re.escape, term)) for term in terms)
+    return re.compile(rf"(?<![가-힣A-Za-z])(?:{body})", re.IGNORECASE)
+
+
+ALIAS_TERM = _alias_pattern()
+_PARTICLE_AFTER = re.compile(r"(?:$|[^가-힣]|[에은는이가의을를과와도엔로만])")
+# The scan cannot tell whose taste or which time a word belongs to, so it stays off for these.
+_SCAN_BLOCKERS = re.compile(r"말고|빼고|제외|싫|아닌|아니|상관\s*없|관계\s*없|[았었였]던|친구|엄마|아빠|"
+                            r"남친|여친|남자\s*친구|여자\s*친구|제목|가사|곡명")
+
+
+def scan_aliases(sentence, excluded_spans=()):
+    """Deterministic fallback: dictionary terms written in the sentence itself."""
+    if _SCAN_BLOCKERS.search(sentence):
+        return []
+    hits = []
+    for found in ALIAS_TERM.finditer(sentence):
+        term = alias_key(found.group())
+        if len(term) == 1 and not _PARTICLE_AFTER.match(sentence, found.end()):
+            continue  # "비" in "비행기", "밤" in "밤양갱"
+        if any(lo <= found.start() and found.end() <= hi for lo, hi in excluded_spans):
+            continue
+        hits.append(dict(keyword=found.group().strip(), evidence=found.group().strip(), ids=ALIASES[term],
+                         best=ALIASES[term][0], score=None, route="scan"))
+    return hits
 LABEL_TERM = re.compile("|".join(re.escape(r["label"]) for r in sorted(LABELS, key=lambda r: -len(r["label"]))),
                         re.IGNORECASE)
 TIME_TERMS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] in {"시간대", "계절"})
@@ -93,18 +159,44 @@ def independent_terms(keyword):
     return [term.group() for term in terms]
 
 
-def grounded_keyword(sentence, item):
-    evidence = item["evidence"].strip()
-    keyword = item["keyword"].strip()
-    if not evidence or not keyword or evidence not in sentence:
+def locate(text, part):
+    """The span of `text` that equals `part` apart from whitespace, copied from `text`."""
+    if not part:
         return None
-    if keyword in evidence:
-        return keyword
+    if part in text:
+        return part
+    chars = [c for c in part if not c.isspace()]
+    found = re.search(r"\s*".join(map(re.escape, chars)), text) if chars else None
+    return found.group() if found else None
+
+
+def ground_item(sentence, item):
+    """Return (evidence, keyword) copied back from the sentence, or None if neither is in it.
+
+    The extractor often changes spacing ("비오는 날" for "비 오는 날") or quotes a phrase that
+    spans two clauses. Both used to be dropped; now the evidence is matched without spaces and,
+    failing that, the keyword alone is used as its own evidence.
+    """
+    evidence = locate(sentence, item["evidence"].strip())
+    keyword = item["keyword"].strip()
+    if not keyword:
+        return None
+    if evidence is None:
+        found = locate(sentence, keyword)
+        return (found, found) if found else None
+    inner = locate(evidence, keyword)
+    if inner:
+        return evidence, inner
     # Accept a small spelling correction only on the quoted expression itself.
     a, b = (unicodedata.normalize("NFD", x) for x in (evidence, keyword))
     if len(evidence) >= 2 and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) <= 1:
-        return keyword
-    return evidence
+        return evidence, keyword
+    return evidence, evidence
+
+
+def grounded_keyword(sentence, item):
+    grounded = ground_item(sentence, item)
+    return grounded and grounded[1]
 
 
 _MUSIC_NOUN = r"(?:곡|노래|음악|플레이리스트|플리)(?:들)?(?:만|을|를|으로|로)?"
@@ -129,6 +221,32 @@ def is_request_condition(match, sentence, excluded_spans):
 
 def keyword_model():
     return os.getenv("OPENAI_KEYWORD_MODEL") or "gpt-4o-mini-2024-07-18"
+
+
+MASK = "[제외된 조건]"
+# Network, permission and timeout errors still propagate; only a malformed answer is absorbed.
+JUDGE_FORMAT_ERRORS = (ValueError, KeyError, IndexError, TypeError)
+
+
+def mask_clauses(sentence, clauses):
+    spans = sorted(m.span() for clause in set(filter(None, clauses))
+                   for m in re.finditer(re.escape(clause), sentence))
+    merged = []
+    for lo, hi in spans:
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    for lo, hi in reversed(merged):
+        sentence = sentence[:lo] + MASK + sentence[hi:]
+    return sentence
+
+
+def judge_failed(pending, trace, exc):
+    skip_cache()  # never cache a degraded answer
+    if trace is not None:
+        trace["judge_error"] = type(exc).__name__
+    return {keyword: set() for keyword in pending}
 
 
 class EmbeddingUnavailable(RuntimeError):
@@ -197,17 +315,22 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
     matches = []
     seen = set()
     discarded = []
+    regrounded = []
     titles = []
     unsupported = []
     listening_mood = LISTENING_MOOD.search(sentence) if report_unsupported else None
     for item in items:
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ("keyword", "evidence")):
             raise ValueError("잘못된 키워드 근거 형식")
-        keyword = grounded_keyword(sentence, item)
-        if keyword is None:
+        grounded = ground_item(sentence, item)
+        if grounded is None:
             discarded.append(item)
             continue
-        evidence = item["evidence"].strip()
+        if grounded[0] != item["evidence"].strip():
+            regrounded.append(dict(item, grounded=grounded[0]))
+        # Downstream checks search the sentence for the evidence, so keep the sentence's own text.
+        item = dict(item, evidence=grounded[0])
+        evidence, keyword = grounded
         condition = condition_text(evidence)
         if not condition:
             continue
@@ -263,22 +386,27 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
     matches = unique_matches
     for match in matches:
         keyword = match["keyword"]
-        label_id = LABEL_NAMES.get(label_key(keyword))
         score = None
         route = "exact"
-        if label_id is None:
+        label_id = LABEL_NAMES.get(label_key(keyword))
+        ids = [label_id] if label_id else alias_ids(keyword)
+        if label_id is None and ids:
+            route = "alias"  # a reviewed source tag or compound tag, no model needed
+        if not ids:
             with stage("model"):
                 matcher = get_matcher()
             with stage("embedding"):
                 label_id, score = matcher.match(keyword)
+            ids = [label_id]
             route = "embedding" if score >= THRESHOLD else "pending"
         if route == "pending":
             pending.append(keyword)
         else:
-            accepted.add(label_id)
-        match.update(best=label_id, score=score, route=route)
-    # Keep literal title text out of the judge's context, even in mixed requests.
-    context = "\n".join(match["keyword"] for match in matches) if titles or unsupported else sentence
+            accepted.update(ids)
+        match.update(best=ids[0], ids=ids, score=score, route=route)
+    # Keep literal title and unsupported text out of the judge's context, but keep the rest of the
+    # sentence: a bare keyword list left the judge without the situation it had to interpret.
+    context = mask_clauses(sentence, [*unsupported, *(t["evidence"] for t in titles)])
     resolved = set()
     if pending and report_unsupported:
         # Never add a suggestions task when another intent is already valid
@@ -287,17 +415,34 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         if choice_provider and not (accepted or titles or unsupported):
             with stage("catalog"):
                 extra = dict(options=choice_provider(), trace=trace)
-        with stage("judge"):
-            groups = classify_sentence(context, LABELS, key, pending=pending, calls=calls, by_keyword=True, **extra)
+        try:
+            with stage("judge"):
+                groups = classify_sentence(context, LABELS, key, pending=pending, calls=calls, by_keyword=True,
+                                           **extra)
+        except JUDGE_FORMAT_ERRORS as exc:
+            # A malformed judge answer no longer discards the labels confirmed before it.
+            groups = judge_failed(pending, trace, exc)
         for keyword, ids in groups.items():
             if ids:
                 resolved.update(ids)
             else:
                 unsupported.append(keyword)
     elif pending:
-        resolved = classify_sentence(context, LABELS, key, pending=pending, calls=calls)
+        try:
+            resolved = classify_sentence(context, LABELS, key, pending=pending, calls=calls)
+        except JUDGE_FORMAT_ERRORS as exc:
+            judge_failed(pending, trace, exc)
+    scanned = []
+    if report_unsupported and not (accepted | resolved):
+        # Nothing survived extraction, embedding and judging: fall back to dictionary terms
+        # written in the sentence itself, outside the title and unsupported clauses.
+        scanned = scan_aliases(sentence, spans)
+        for hit in scanned:
+            accepted.update(hit["ids"])
+        unsupported = [u for u in unsupported if not any(h["keyword"] in u or u in h["keyword"] for h in scanned)]
     if trace is not None:
-        trace.update(matches=matches, pending=pending, resolved=sorted(resolved), discarded=discarded)
+        trace.update(matches=matches, pending=pending, resolved=sorted(resolved), discarded=discarded,
+                     regrounded=regrounded, scanned=scanned)
         if distinguish_titles:
             trace["titles"] = titles
         if report_unsupported:

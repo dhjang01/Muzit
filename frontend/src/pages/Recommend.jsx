@@ -175,7 +175,9 @@ useEffect(() => {
       setUnsupported(response.unsupported_conditions);
       setAlternatives(response.alternatives ?? []);
       setReplacements(response.replacements ?? []);
-      setReplacementPicks({});
+      // Preselect each group's default so a recognized condition is not dropped unless the user removes it.
+      setReplacementPicks(Object.fromEntries((response.replacements ?? [])
+        .filter(group => group.default).map(group => [group.id, group.default])));
       setAnalyzedText(prompt.trim());
       setSuggested(items);
       setPickedIds(items.map((item) => item.id));

@@ -98,9 +98,15 @@ def classify_sentence(sentence, labels, key, guidelines=LABEL_GUIDELINES, *, cal
                                                    schema, calls, options=options)
             else:
                 rows = request_items(key, judge_model(), system, sentence, "matches", schema, calls)
-            groups = {row["keyword"]: set(row["ids"]) for row in rows}
-            if groups.keys() != set(pending) or len(rows) != len(groups) or any(v - set(ids) for v in groups.values()):
-                raise ValueError("보류 표현별 판정이 불완전합니다.")
+            # A missing or repeated keyword used to fail the whole request (and every label already
+            # confirmed). Merge what was answered; an unanswered keyword simply has no label.
+            groups = {keyword: set() for keyword in pending}
+            for row in rows:
+                if row["keyword"] not in groups or set(row["ids"]) - set(ids):
+                    raise ValueError("보류 표현별 판정이 잘못되었습니다.")
+                groups[row["keyword"]].update(row["ids"])
+            if trace is not None:
+                trace["judge_unanswered"] = [k for k in pending if k not in {row["keyword"] for row in rows}]
             if options and trace is not None:
                 trace["alternatives"] = [] if any(groups.values()) else [options[i] for i in alternatives]
             return groups
