@@ -5,10 +5,17 @@ Run from the backend folder:
   python scripts/run_label_check.py --file my.txt --tag after   # one sentence per line
   python scripts/run_label_check.py --compare before after      # compare two saved runs
   python scripts/run_label_check.py --report before after       # Markdown tables for the report
+  python scripts/run_label_check.py --file scripts/eval_sentences_v7_100.json --tag after100
+  python scripts/run_label_check.py --score scripts/eval_sentences_v7_100.json before100 after100
+  # Baseline from another checkout (works whether or not the changes are committed):
+  #   git worktree add ../muzit-baseline b631eb2
+  #   python scripts/run_label_check.py --backend ../muzit-baseline/backend --file ... --tag before100
 Results are written to scripts/results/label_check_<tag>.json (no API key is saved).
 """
 import argparse
+import hashlib
 import json
+import statistics
 import os
 import sys
 import time
@@ -67,6 +74,7 @@ def run(sentences, tag):
     if not key:
         raise SystemExit("OPENAI_API_KEY가 없습니다.")
     name = {row["id"]: row["label"] for row in LABELS}
+    print(f"[{tag}] 실행 코드: {Path(pipeline.__file__).resolve().parents[1]}")
     print(f"[{tag}] KoSimCSE 모델을 불러오는 중... (처음에는 다운로드 때문에 몇 분 걸릴 수 있음)")
     pipeline.get_matcher()
     combine = os.getenv("MUZIT_COMBINE_CHOICES", "1") == "1"
@@ -99,7 +107,7 @@ def run(sentences, tag):
         outcome = ("error" if error else "applied" if applicable else "replacement_default" if defaults
                    else "question_only" if groups else "none")
         row = dict(sentence=sentence, outcome=outcome, error=error, seconds=round(seconds, 2),
-                   applicable=applicable, replacements={g["id"]: g.get("default") for g in groups},
+                   labels=sorted(ids), applicable=applicable, replacements={g["id"]: g.get("default") for g in groups},
                    approximated=[i for i in applicable if i in LABEL_PROXY],
                    unsupported=trace.get("unsupported", []),
                    routes=[dict(keyword=m["keyword"], route=m.get("route"), ids=m.get("ids", [m.get("best")]),
@@ -227,21 +235,124 @@ def report(before, after):
     print(f"\n표 저장: {out}")
 
 
+def load_gold(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return data["sentences"] if isinstance(data, dict) else data
+
+
+def score_rows(gold, rows):
+    """Metrics against the fixed gold set. Labels are compared as dictionary IDs (54-label level)."""
+    by_text = {r["sentence"]: r for r in rows}
+    missing = [g["text"] for g in gold if g["text"] not in by_text]
+    if missing:
+        raise SystemExit(f"결과에 없는 정답 문장 {len(missing)}개: {missing[:3]} ... 같은 정답 파일로 실행했는지 확인하세요.")
+    t = Counter()
+    per_cat, failures = {}, []
+    seconds = []
+    for g in gold:
+        r = by_text[g["text"]]
+        req, ok, forb = set(g["required"]), set(g["required"]) | set(g["allowed"]), set(g["forbidden"])
+        pred = set(r.get("labels", r["applicable"]))
+        usable = set(r["applicable"]) | {v for v in r["replacements"].values() if v}
+        exact = req <= pred <= ok
+        bad = pred & forb
+        t["pred"] += len(pred); t["pred_ok"] += len(pred & ok)
+        t["req"] += len(req); t["req_hit"] += len(pred & req)
+        t["exact"] += exact; t["forb_hits"] += len(bad); t["forb_sent"] += bool(bad)
+        t["error"] += r["outcome"] == "error"
+        t["pending_sent"] += any(m["route"] == "pending" for m in r["routes"])
+        t["calls"] += r["api_calls"]; t["tokens"] += r["tokens"]; seconds.append(r["seconds"])
+        if req:
+            t["need"] += 1
+            t["connected"] += bool(usable) and not (set(r["applicable"]) & forb)
+        else:
+            t["none"] += 1
+            t["none_ok"] += usable <= set(g["allowed"])
+        if g.get("has_unsupported") is not None:
+            t["uns_n"] += 1
+            t["uns_ok"] += bool(r["unsupported"]) == g["has_unsupported"]
+        c = per_cat.setdefault(g["category"], Counter())
+        c["n"] += 1; c["exact"] += exact; c["req"] += len(req); c["req_hit"] += len(pred & req)
+        c["pred"] += len(pred); c["pred_ok"] += len(pred & ok); c["forb"] += len(bad)
+        if not exact or bad:
+            failures.append((g["id"], g["text"], sorted(req), sorted(pred), sorted(bad)))
+    pct = lambda a, b: f"{a / b:.1%} ({a}/{b})" if b else "해당 없음"
+    p95 = sorted(seconds)[max(0, int(round(0.95 * len(seconds))) - 1)]
+    summary = {
+        "라벨 정밀도 (허용 라벨 포함)": pct(t["pred_ok"], t["pred"]),
+        "필수 라벨 재현율": pct(t["req_hit"], t["req"]),
+        "문장 완전 일치": pct(t["exact"], len(gold)),
+        "금지 라벨 오탐 (개 / 문장)": f"{t['forb_hits']} / {t['forb_sent']}",
+        "추천 연결 성공 (필수 라벨이 있는 문장)": pct(t["connected"], t["need"]),
+        "조건 없는 문장을 라벨 없이 처리": pct(t["none_ok"], t["none"]),
+        "적용 불가 요구 감지 정확도": pct(t["uns_ok"], t["uns_n"]),
+        "문장 보류율 (LLM #2 호출 문장)": pct(t["pending_sent"], len(gold)),
+        "오류로 실패한 문장": pct(t["error"], len(gold)),
+        "OpenAI 호출 (합계 / 문장당)": f"{t['calls']} / {t['calls'] / len(gold):.2f}",
+        "총 토큰 (합계 / 문장당)": f"{t['tokens']} / {t['tokens'] / len(gold):.0f}",
+        "응답시간 중앙값 / P95 (초)": f"{statistics.median(seconds):.2f} / {p95:.2f}",
+    }
+    cats = {k: {"문장": str(c["n"]), "완전 일치": pct(c["exact"], c["n"]),
+                "재현율": pct(c["req_hit"], c["req"]), "정밀도": pct(c["pred_ok"], c["pred"]),
+                "금지 오탐": str(c["forb"])} for k, c in sorted(per_cat.items())}
+    return summary, cats, failures
+
+
+def score(gold_path, tags):
+    gold = load_gold(gold_path)
+    digest = hashlib.sha256(Path(gold_path).read_bytes()).hexdigest()[:12]
+    load = lambda tag: json.loads((RESULTS / f"label_check_{tag}.json").read_text(encoding="utf-8"))
+    results = {tag: score_rows(gold, load(tag)) for tag in tags}
+    lines = [f"정답 파일 `{Path(gold_path).name}` (sha256 {digest}) · 문장 {len(gold)}개", "",
+             "| 지표 | " + " | ".join(tags) + " |", "|---|" + "---|" * len(tags)]
+    for key in results[tags[0]][0]:
+        lines.append(f"| {key} | " + " | ".join(results[t][0][key] for t in tags) + " |")
+    for tag in tags:
+        lines += ["", f"**유형별 결과 ({tag})**", "", "| 유형 | 문장 | 완전 일치 | 재현율 | 정밀도 | 금지 오탐 |",
+                  "|---|---|---|---|---|---|"]
+        lines += [f"| {k} | " + " | ".join(v.values()) + " |" for k, v in results[tag][1].items()]
+    last = tags[-1]
+    lines += ["", f"**틀린 문장 ({last}, {len(results[last][2])}개)**", "", "| ID | 문장 | 필수 | 예측 | 금지 오탐 |",
+              "|---|---|---|---|---|"]
+    lines += [f"| {i} | {text} | {', '.join(req) or '-'} | {', '.join(pred) or '-'} | {', '.join(bad) or '-'} |"
+              for i, text, req, pred, bad in results[last][2]]
+    text = "\n".join(lines)
+    out = RESULTS / f"score_{'_vs_'.join(tags)}.md"
+    out.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    print(f"\n채점표 저장: {out}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tag", default="run", help="결과 파일 이름에 붙일 이름 (예: before, after)")
     parser.add_argument("--file", help="문장 파일 (한 줄에 한 문장, UTF-8)")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="저장된 두 결과 비교")
     parser.add_argument("--report", nargs=2, metavar=("BEFORE", "AFTER"), help="보고서용 마크다운 표 출력")
+    parser.add_argument("--backend", help="다른 체크아웃의 backend 폴더 코드로 실행 (기준선 측정용)")
+    parser.add_argument("--score", nargs="+", metavar="GOLD_OR_TAG",
+                        help="정답 파일과 결과 태그들로 채점: --score gold.json before100 after100")
     args = parser.parse_args()
+    if args.score:
+        if len(args.score) < 2:
+            parser.error("--score 다음에 정답 파일과 결과 태그를 1개 이상 주세요.")
+        score(args.score[0], args.score[1:])
+        return
     if args.compare:
         compare(*args.compare)
         return
     if args.report:
         report(*args.report)
         return
+    if args.backend:
+        code = Path(args.backend).resolve()
+        if not (code / "services" / "label_pipeline.py").is_file():
+            raise SystemExit(f"{code} 에 services/label_pipeline.py가 없습니다. backend 폴더 경로를 주세요.")
+        sys.path.insert(0, str(code))
     sentences = DEFAULT_SENTENCES
-    if args.file:
+    if args.file and args.file.endswith(".json"):
+        sentences = [row["text"] for row in load_gold(args.file)]
+    elif args.file:
         sentences = [line.strip() for line in Path(args.file).read_text(encoding="utf-8").splitlines() if line.strip()]
     run(sentences, args.tag)
 
