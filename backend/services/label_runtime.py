@@ -22,9 +22,10 @@ class Run:
         self.deadline = self.start + budget
         self.durations = {}
         self.cacheable = True
-        self.active = None
+        self.active = "queue"
 
     def execute(self, analyze, text):
+        self.active = None
         self.durations["queue"] = (monotonic() - self.start) * 1000
         token = _current.set(self)
         try:
@@ -88,6 +89,7 @@ class LabelRuntime:
     async def analyze(self, session, text, response, analyze):
         start = monotonic()
         key = sha256(f"{session}\0{text}".encode()).digest()
+        failure = None
         source, status, run = "miss", "error", None
         try:
             cached = self.cache.get(key)
@@ -116,14 +118,23 @@ class LabelRuntime:
             return result
         except (asyncio.TimeoutError, requests.Timeout):
             status = "timeout"
-            raise HTTPException(504, TIMEOUT_MESSAGE) from None
+            failure = HTTPException(504, TIMEOUT_MESSAGE)
+            raise failure from None
+        except HTTPException as exc:
+            failure = exc
+            raise
         finally:
             timings = run.durations.copy() if run else {}
             timings["total"] = (monotonic() - start) * 1000
             header = ", ".join(f"{k};dur={v:.1f}" for k, v in timings.items())
-            response.headers["Server-Timing"] = header
-            response.headers["X-Label-Cache"] = source
-            response.headers["Cache-Control"] = "no-store"
+            headers = {"Server-Timing": header, "X-Label-Cache": source, "Cache-Control": "no-store"}
+            if failure is not None:
+                # FastAPI uses a separate response for HTTPException.
+                if run and run.active:
+                    headers["X-Label-Stage"] = run.active
+                failure.headers = {**(failure.headers or {}), **headers}
+            else:
+                response.headers.update(headers)
             log.info("label_analysis status=%s cache=%s active=%s %s", status, source,
                      run.active if run else None, header)
 

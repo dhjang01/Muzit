@@ -234,6 +234,8 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as caught:
                 await self.run_request(slow)
             self.assertEqual(caught.exception.status_code, 504)
+            self.assertIn("total;dur=", caught.exception.headers["Server-Timing"])
+            self.assertIn(caught.exception.headers.get("X-Label-Stage"), ("queue", "keywords", None))
         finally:
             release.set()
         await asyncio.wait_for(asyncio.gather(
@@ -242,3 +244,16 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.runtime.cache)
         self.runtime.budget = 2
         self.assertEqual(await self.run_request(lambda text: "retry"), ("retry", "miss"))
+
+class WarmupTests(unittest.TestCase):
+    def test_deployment_wait_is_bounded_and_optional(self):
+        from services import playlist_labels as pl
+        with patch.object(pl, "_warming_since", 100):
+            with patch.object(pl, "monotonic", return_value=105):
+                self.assertTrue(pl.warming_up())
+            with patch.object(pl, "monotonic", return_value=161):
+                self.assertFalse(pl.warming_up())
+        with patch.dict(os.environ, OPENAI_API_KEY=""), patch.object(pl, "Thread") as thread:
+            pl.warm_labels()
+            thread.assert_not_called()
+            self.assertFalse(pl.warming_up())

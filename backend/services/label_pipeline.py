@@ -267,8 +267,10 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         score = None
         route = "exact"
         if label_id is None:
+            with stage("model"):
+                matcher = get_matcher()
             with stage("embedding"):
-                label_id, score = get_matcher().match(keyword)
+                label_id, score = matcher.match(keyword)
             route = "embedding" if score >= THRESHOLD else "pending"
         if route == "pending":
             pending.append(keyword)

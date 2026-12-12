@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -7,7 +7,7 @@ from sqlalchemy import text
 from database import engine, get_db, SessionLocal
 from storage_upgrade import upgrade_tokens
 import models
-from services.playlist_labels import warm_labels
+from services.playlist_labels import warm_labels, warming_up
 from routers import recommendations, exports, preferences, report
 
 models.Base.metadata.create_all(bind=engine)
@@ -34,6 +34,13 @@ app.include_router(recommendations.router)
 app.include_router(exports.router)
 app.include_router(preferences.router)
 app.include_router(report.router)
+
+@app.get("/ready", include_in_schema=False)
+def deployment_ready(db: Session = Depends(get_db)):
+    if warming_up():
+        raise HTTPException(503, "Preparing the label model")
+    return health_check(db)
+
 
 @app.get("/health")
 @app.get("/")

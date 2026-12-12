@@ -23,10 +23,21 @@ def label_catalog():
     ]
 
 
+_warming_since = None
+
+
+def warming_up():
+    # Only delay deployment readiness, never the public health or manual routes.
+    start = _warming_since
+    return start is not None and monotonic() - start < 60
+
+
 def warm_labels():
+    global _warming_since
     # The model lock is shared with on-demand loading. Keep health/manual
     # routes usable even when the initial model download is unavailable.
     def warm():
+        global _warming_since
         start = monotonic()
         try:
             get_matcher()
@@ -34,7 +45,10 @@ def warm_labels():
             log.warning("label_warmup failed=%s", type(exc).__name__)
         else:
             log.info("label_warmup model_ms=%.1f", (monotonic() - start) * 1000)
+        finally:
+            _warming_since = None
     if os.getenv("OPENAI_API_KEY", "").strip():
+        _warming_since = monotonic()
         Thread(target=warm, name="label-warmup", daemon=True).start()
 
 
