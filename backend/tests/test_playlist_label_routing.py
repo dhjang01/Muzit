@@ -26,6 +26,41 @@ MAKE_SAMPLE = Path(__file__).resolve().parents[2] / "make_sample.py"
 
 
 class PlaylistLabelRoutingTests(unittest.TestCase):
+    def test_other_listeners_preference_is_not_a_warning(self):
+        for intro, warning in [
+            ("친구는 힙합 좋아하는데 나는", "힙합 좋아하는데"),
+            ("친구가 힙합을 좋아하지만, 저는", "친구가 힙합을 좋아하지만"),
+            ("동생은 힙합을 선호하는데 난", "힙합"),
+        ]:
+            with self.subTest(intro=intro):
+                response = self.analyze(intro + " 잔잔한 재즈가 좋아", [
+                    {"role": "unsupported", "keyword": "힙합", "evidence": warning},
+                    {"role": "intent", "keyword": "잔잔한", "evidence": "잔잔한"},
+                    {"role": "intent", "keyword": "재즈", "evidence": "재즈"}])
+                self.assertEqual(set(response["applicable_label_ids"]), {"calm", "jazz"})
+                self.assertEqual(response["unsupported_conditions"], [])
+
+    def test_personal_request_still_reports_real_constraints(self):
+        response = self.analyze("친구는 힙합 좋아하는데 나는 힙합 제외하고 3분 이내 재즈", [
+            {"role": "unsupported", "keyword": "힙합", "evidence": "힙합 좋아하는데"},
+            {"role": "unsupported", "keyword": "힙합", "evidence": "힙합 제외하고"},
+            {"role": "unsupported", "keyword": "3분", "evidence": "3분 이내"},
+            {"role": "intent", "keyword": "재즈", "evidence": "재즈"}])
+        self.assertEqual(response["applicable_label_ids"], ["jazz"])
+        self.assertEqual(response["unsupported_conditions"], ["힙합 제외하고", "3분 이내"])
+
+    def test_preserve_titles_and_requests_for_a_friend(self):
+        for text, role, clause in [
+            ("친구가 좋아하는 곡 중 3분 이내 재즈", "unsupported", "3분 이내"),
+            ("친구는 힙합 좋아하는데 나는 제목에 힙합 들어간 재즈", "title", "제목에 힙합 들어간"),
+            ("친구는 힙합 좋아하는데 나는 힙합 말고 재즈", "unsupported", "힙합 말고"),
+        ]:
+            with self.subTest(text=text):
+                response = self.analyze(text, [
+                    {"role": role, "keyword": clause, "evidence": clause},
+                    {"role": "intent", "keyword": "재즈", "evidence": "재즈"}])
+                self.assertEqual(response["unsupported_conditions"], [clause])
+
     def test_generic_listening_words_are_neither_embedded_nor_reported(self):
         sentence = "똥 쌀 때 듣기 좋은 노래"
         items = [

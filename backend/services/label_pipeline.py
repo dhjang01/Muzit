@@ -212,6 +212,24 @@ def condition_text(text):
     return _FILLER_SUFFIX.sub("", text.strip().rstrip(".!?…").rstrip()).strip()
 
 
+# Only the introductory preference belongs to someone else. Keep the user's
+# own clauses, including repeated terms and explicit exclusions, intact.
+_OTHER_PREFERENCE = re.compile(
+    r"^\s*(?:내\s*|제\s*)?(?:친구|남자친구|여자친구|남친|여친|동생|언니|오빠|형|누나|엄마|아빠)"
+    r"(?:은|는|이|가)\s*[^,.!?;]{1,48}?(?:좋아하|선호하|즐겨\s*듣)(?:는데|지만)"
+    r"(?=[,\s]+(?:나는|난|저는|전|내가|제가)\s+\S)"
+)
+
+
+def visible_warnings(sentence, unsupported):
+    intro = _OTHER_PREFERENCE.match(sentence)
+    warnings = list(dict.fromkeys(unsupported))
+    if not intro or re.search(r"제목|곡명|가사|제외|빼고|말고|BPM|\d", intro.group(), re.I):
+        return warnings
+    return [warning for warning in warnings
+            if warning not in intro.group() or warning in sentence[intro.end():]]
+
+
 def is_request_condition(match, sentence, excluded_spans):
     for occurrence in re.finditer(re.escape(match["evidence"].strip()), sentence):
         if not any(lo <= occurrence.start() and occurrence.end() <= hi for lo, hi in excluded_spans):
@@ -446,5 +464,5 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         if distinguish_titles:
             trace["titles"] = titles
         if report_unsupported:
-            trace["unsupported"] = list(dict.fromkeys(unsupported))
+            trace["unsupported"] = visible_warnings(sentence, unsupported)
     return accepted | resolved
