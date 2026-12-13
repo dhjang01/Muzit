@@ -10,6 +10,7 @@ import SavePlaylistModal from '../components/SavePlaylistModal.jsx';
 
 import Thumb from '../components/Thumb.jsx';
 import { getVideoId, rerollRecommendations } from '../api/client.js';
+import { displayScores } from '../utils/displayScores.js';
 
 const flip = (setter, id) =>
   setter((prev) => {
@@ -75,6 +76,7 @@ function RecommendationResult({ id }) {
   }
 
   const selectedTracks = result.tracks.filter((t) => selected.has(t.id));
+  const { percentages, relative } = displayScores(result.tracks);
   const allPinned =
   result.tracks.length > 0 && result.tracks.every((t) => pinned.has(t.id));
 
@@ -191,7 +193,8 @@ function RecommendationResult({ id }) {
 
       {/* Section 2 */}
       <ul className="tracks">
-        {result.tracks.map((t) => {
+        {result.tracks.map((t, index) => {
+          const percent = percentages[index];
           const key = String(t.songId ?? t.id);
           const thumbVideoId = videoIds[key] || t.videoId || '';
 
@@ -207,9 +210,11 @@ function RecommendationResult({ id }) {
                 <span className="muted">{t.artist}</span>
               </div>
               <div className="score-box">
-                <span className="score-text">점수 : {Math.round(t.score * 100)}%</span>
+                <span className="score-text" title={relative ? '이 목록에서 가장 높은 점수를 100%로 표시해요.' : undefined}>
+                  {relative ? '상대 점수' : '점수'} {percent}%
+                </span>
                 <div className="gauge">
-                  <div style={{ width: `${t.score * 100}%` }} />
+                  <div style={{ width: `${percent}%` }} />
                 </div>
                 <span className="reason">
                   {Array.isArray(t.reason) ? t.reason.join(', ') : t.reason}
