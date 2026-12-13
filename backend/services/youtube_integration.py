@@ -1,8 +1,11 @@
 import json
+import logging
+import os
 import re
 import time
 import unicodedata
 from collections import Counter
+from datetime import date
 from html import unescape
 from pathlib import Path
 
@@ -53,11 +56,45 @@ def build_preview(tracks, find_video):
         "excluded_tracks": excluded_tracks,
     }
 
+
+def _track_key(track):
+    return track["song_id"], track["title"], tuple(track["artists"])
+
+
+def load_video_registry():
+    """Read only operator-reviewed mappings, never IDs supplied by the client."""
+    path = os.getenv("MUZIT_VIDEO_REGISTRY", str(Path(__file__).with_name("youtube_registry.json"))).strip()
+    if not path:
+        return {}
+    try:
+        rows = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        if not isinstance(rows, list):
+            raise ValueError
+        entries, videos, songs = {}, set(), set()
+        for row in rows:
+            key = _track_key(row)
+            video = row["video_id"]
+            if (type(key[0]) is not int or not isinstance(key[1], str)
+                    or not isinstance(row["artists"], list) or not key[2]
+                    or not all(isinstance(a, str) for a in key[2])
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video)
+                    or key[0] in songs or video in videos):
+                raise ValueError
+            songs.add(key[0])
+            videos.add(video)
+            if 0 <= (date.today() - date.fromisoformat(row["verified_on"])).days < 30:
+                entries[key] = video
+        return entries
+    except (OSError, KeyError, ValueError, TypeError):
+        logging.getLogger(__name__).warning("YouTube video registry missing or invalid")
+        return {}
+
+
 def preview_youtube_tracks(youtube, tracks, verified_channels, *, report=None, review=None):
     """Match tracks in input order, with optional verified channel mappings."""
-    return build_preview(
-        tracks, lambda track: find_video(youtube, track, verified_channels, report, review)
-    )
+    registry = load_video_registry()
+    return build_preview(tracks, lambda track: find_video(
+        youtube, track, verified_channels, report, review, registry=registry))
 
 
 def make_search_query(track):
@@ -161,7 +198,15 @@ def matching_details(youtube, items):
     return {video["id"]: video for video in result.get("items", [])}
 
 
-def find_video(youtube, track, verified_channels, report, review=None):
+def find_video(youtube, track, verified_channels, report, review=None, *, registry=None):
+    if registry is None:
+        registry = load_video_registry()
+    if registry:
+        video = registry.get(_track_key(track))
+        if video:
+            return video, None
+    if os.getenv("MUZIT_REGISTERED_ONLY") == "1":
+        return None, "사전에 확인된 영상이 없어 이번 저장에서 제외됐어요."
     artists = set().union(*(names_with_aliases(name) for name in track["artists"]))
     if not artists:
         return None, "가수 정보 없음"
