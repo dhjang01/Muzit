@@ -29,19 +29,13 @@ def sqlite_text(_type, _compiler, **kw):
     return "TEXT"
 
 
-class DemoDate(date):
-    @classmethod
-    def today(cls):
-        return cls(2026, 12, 15)
-
-
 class OfflineDemo(unittest.TestCase):
     session = "local-demo-session"
 
     def setUp(self):
         # Refuse real network traffic even if a new external call is introduced.
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("network forbidden")))
-        self.enterContext(patch("services.youtube_integration.date", DemoDate))
+        self.enterContext(patch("services.youtube_integration._registry_day", return_value=date(2026, 12, 15)))
         self.enterContext(patch.dict(os.environ, {
             "TEAM5_TOKEN_ENCRYPTION_KEY": Fernet.generate_key().decode(),
             "OPENAI_API_KEY": "offline",

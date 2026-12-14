@@ -6,7 +6,7 @@ import time
 import unicodedata
 from collections import Counter, OrderedDict
 from concurrent.futures import Future
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from html import unescape
 from pathlib import Path
@@ -69,6 +69,11 @@ def _track_key(track):
 _registry_lock = Lock()
 
 
+def _registry_day():
+    # Registry dates are Korean calendar dates, including on UTC servers.
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
 def _registry_snapshot():
     """Keep one immutable snapshot per file revision and day."""
     path = os.getenv("MUZIT_VIDEO_REGISTRY", str(Path(__file__).with_name("youtube_registry.json"))).strip()
@@ -79,7 +84,7 @@ def _registry_snapshot():
         stat = file.stat()
         # Multiple tracks can be previewed in parallel on a cold server.
         with _registry_lock:
-            return _read_registry(file, stat.st_mtime_ns, stat.st_size, date.today())
+            return _read_registry(file, stat.st_mtime_ns, stat.st_size, _registry_day())
     except OSError:
         logging.getLogger(__name__).warning("YouTube video registry unavailable")
         return {}, frozenset()

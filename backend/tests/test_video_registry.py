@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -23,6 +23,15 @@ class RegistryTests(unittest.TestCase):
 
     def write(self, rows):
         self.path.write_text(json.dumps(rows), encoding="utf-8")
+
+    def test_registry_rolls_over_at_korean_midnight_on_utc_hosts(self):
+        self.write([dict(self.entry, verified_on="2026-12-15")])
+        with patch("services.youtube_integration.datetime") as clock:
+            for minute, active in [(-1, False), (0, True), (30 * 1440 - 1, True), (30 * 1440, False)]:
+                utc = datetime(2026, 12, 14, 15, tzinfo=timezone.utc) + timedelta(minutes=minute)
+                clock.now.side_effect = lambda tz: utc.astimezone(tz)
+                video, _ = find_video(None, self.track, {}, None)
+                self.assertEqual(video, self.entry["video_id"] if active else None)
 
     def test_preview_preserves_order_and_skips_unregistered_tracks(self):
         other = dict(self.entry, song_id=45, title="Next", video_id="abcdefghijk")
