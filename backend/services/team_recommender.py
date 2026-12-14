@@ -262,7 +262,7 @@ class Recommender:
 
     def recommend(self, user: UserState, selected_tags: Iterable[str], n: int = 20,
                   remember: bool = True, *, genre_groups=(), blocked=(), signals=None,
-                  fixed_ids=(), reroll=False) -> list[dict]:
+                  fixed_ids=(), reroll=False, preferred_exploration_ids=()) -> list[dict]:
         p = self.p
         selected_tags = list(dict.fromkeys(selected_tags))
         bad = [t for t in selected_tags if t not in TAG_IDX]
@@ -289,7 +289,8 @@ class Recommender:
             chosen = self._reroll_positions(cand, order, n)
             source = dict.fromkeys(chosen, "reroll")
         else:
-            chosen, source = self._initial_positions(cand, score, order, n, fixed_ids)
+            chosen, source = self._initial_positions(cand, score, order, n, fixed_ids,
+                                                      preferred_exploration_ids)
 
         result = []
         for pos in chosen:
@@ -327,7 +328,7 @@ class Recommender:
                 start = stop
         return chosen
 
-    def _initial_positions(self, cand, score, order, n, fixed_ids):
+    def _initial_positions(self, cand, score, order, n, fixed_ids, preferred_exploration_ids=()):
         p = self.p
         n_explore = int(round(n * p.explore_ratio)) if len(cand) > n * 2 else 0
         n_exploit = n - n_explore
@@ -368,6 +369,9 @@ class Recommender:
         if n_explore > 0:
             window = [int(x) for x in order[lo:hi] if int(x) not in chosen_set]
             self.rng.shuffle(window)
+            if preferred_exploration_ids:
+                # Stable partition preserves random order and keeps fallback candidates.
+                window.sort(key=lambda pos: int(self.ids[cand[pos]]) not in preferred_exploration_ids)
             for pos in window:
                 if len(chosen) >= n:
                     break

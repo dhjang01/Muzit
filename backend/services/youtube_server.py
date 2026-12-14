@@ -79,7 +79,7 @@ class YouTubeExports:
             ))
             return {key: json.loads(result).get("playlist_url") for key, result in rows if result}
 
-    def preview(self, youtube, owner, tracks, *, verified_channels=None, recommendation_id=None):
+    def preview(self, youtube, owner, tracks, *, verified_channels=None, recommendation_id=None, cache_scope=None):
         if verified_channels is None:
             verified_channels = VERIFIED_CHANNELS
         review_tracks = []
@@ -102,7 +102,8 @@ class YouTubeExports:
                 ),
             })
 
-        preview = preview_youtube_tracks(youtube, tracks, verified_channels, review=collect_review)
+        preview = preview_youtube_tracks(youtube, tracks, verified_channels, review=collect_review,
+                                         cache_scope=cache_scope)
         pending_ids = {track["song_id"] for track in review_tracks}
         preview["excluded_tracks"] = [
             track for track in preview["excluded_tracks"] if track["song_id"] not in pending_ids

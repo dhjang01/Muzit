@@ -1,10 +1,16 @@
 import json
+import logging
+import os
 import re
 import time
 import unicodedata
-from collections import Counter
+from collections import Counter, OrderedDict
+from concurrent.futures import Future
+from datetime import date
 from html import unescape
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 
 
 MV_MARKER = re.compile(r"\b(?:official\s+(?:music\s+)?video|m\s*/\s*v|mv|뮤직비디오)\b", re.I)
@@ -53,11 +59,45 @@ def build_preview(tracks, find_video):
         "excluded_tracks": excluded_tracks,
     }
 
-def preview_youtube_tracks(youtube, tracks, verified_channels, *, report=None, review=None):
+
+def _track_key(track):
+    return track["song_id"], track["title"], tuple(track["artists"])
+
+
+def load_video_registry():
+    """Read only operator-reviewed mappings, never IDs supplied by the client."""
+    path = os.getenv("MUZIT_VIDEO_REGISTRY", str(Path(__file__).with_name("youtube_registry.json"))).strip()
+    if not path:
+        return {}
+    try:
+        rows = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        if not isinstance(rows, list):
+            raise ValueError
+        entries, videos, songs = {}, set(), set()
+        for row in rows:
+            key = _track_key(row)
+            video = row["video_id"]
+            if (type(key[0]) is not int or not isinstance(key[1], str)
+                    or not isinstance(row["artists"], list) or not key[2]
+                    or not all(isinstance(a, str) for a in key[2])
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video)
+                    or key[0] in songs or video in videos):
+                raise ValueError
+            songs.add(key[0])
+            videos.add(video)
+            if 0 <= (date.today() - date.fromisoformat(row["verified_on"])).days < 30:
+                entries[key] = video
+        return entries
+    except (OSError, KeyError, ValueError, TypeError):
+        logging.getLogger(__name__).warning("YouTube video registry missing or invalid")
+        return {}
+
+
+def preview_youtube_tracks(youtube, tracks, verified_channels, *, report=None, review=None, cache_scope=None):
     """Match tracks in input order, with optional verified channel mappings."""
-    return build_preview(
-        tracks, lambda track: find_video(youtube, track, verified_channels, report, review)
-    )
+    registry = load_video_registry()
+    return build_preview(tracks, lambda track: find_video(
+        youtube, track, verified_channels, report, review, registry=registry, cache_scope=cache_scope))
 
 
 def make_search_query(track):
@@ -161,22 +201,82 @@ def matching_details(youtube, items):
     return {video["id"]: video for video in result.get("items", [])}
 
 
-def find_video(youtube, track, verified_channels, report, review=None):
-    artists = set().union(*(names_with_aliases(name) for name in track["artists"]))
-    if not artists:
-        return None, "가수 정보 없음"
+class SearchCache:
+    """Share a lookup across concurrent preview/export requests, never a user's choice."""
 
+    def __init__(self, ttl=1800, capacity=512):
+        self.ttl, self.capacity = ttl, capacity
+        self.lock = Lock()
+        self.results = OrderedDict()
+        self.pending = {}
+
+    def get(self, key, fetch):
+        with self.lock:
+            now = monotonic()
+            while self.results and next(iter(self.results.values()))[0] <= now:
+                self.results.popitem(last=False)
+            if key in self.results:
+                return self.results[key][1]
+            future = self.pending.get(key)
+            leader = future is None
+            if leader:
+                future = self.pending[key] = Future()
+        if not leader:
+            return future.result()
+        try:
+            value = fetch()
+            with self.lock:
+                self.results[key] = (monotonic() + self.ttl, value)
+                if len(self.results) > self.capacity:
+                    self.results.popitem(last=False)
+            future.set_result(value)
+            return value
+        except BaseException as exc:
+            future.set_exception(exc)
+            raise
+        finally:
+            with self.lock:
+                self.pending.pop(key, None)
+
+
+search_cache = SearchCache()
+
+
+def search_candidates(youtube, track, report):
     query = make_search_query(track)
     items = search_items(youtube, query, report)
     if not items:
         alternate_query = make_alternate_query(track)
         if alternate_query and alternate_query != query:
             items = search_items(youtube, alternate_query, report)
+    items = list({item["id"]["videoId"]: item for item in items}.values())
+    return items, matching_details(youtube, items) if items else {}
+
+
+def find_video(youtube, track, verified_channels, report, review=None, *, registry=None,
+               cache_scope=None, lookup=None):
+    if registry is None:
+        registry = load_video_registry()
+    if registry:
+        video = registry.get(_track_key(track))
+        if video:
+            return video, None
+    if os.getenv("MUZIT_REGISTERED_ONLY") == "1":
+        return None, "사전에 확인된 영상이 없어 이번 저장에서 제외됐어요."
+    artists = set().union(*(names_with_aliases(name) for name in track["artists"]))
+    if not artists:
+        return None, "가수 정보 없음"
+
+    def fetch():
+        return lookup(track) if lookup else search_candidates(youtube, track, report)
+
+    if cache_scope:
+        items, details = search_cache.get((cache_scope, _track_key(track)), fetch)
+    else:
+        items, details = fetch()
     if not items:
         return None, "검색 결과 없음"
 
-    items = list({item["id"]["videoId"]: item for item in items}.values())
-    details = matching_details(youtube, items)
     title = unicodedata.normalize("NFKC", unescape(track["title"]))
     title_names = names_with_aliases(title)
     requested_versions = {normalize(label) for label in VERSION_LABEL.findall(title)}

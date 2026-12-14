@@ -1,9 +1,11 @@
+import os
 import uuid
 from functools import lru_cache
 
 from services.melon_classifier import BY_ID
 from services.team_recommender import ACTIVITY_LABELS, MOOD_LABELS, Recommender, TAG_IDX
 from services.taste import catalog, load_songs, profile_signals
+from services.youtube_integration import load_video_registry
 
 TAG_NAMES = {**ACTIVITY_LABELS, **MOOD_LABELS}
 TAG_NAMES.update(study="집중", work="집중", drive="이동")
@@ -89,8 +91,15 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
     signals = profile_signals(profile) if profile else {}
     if profile:
         user.seen.update(profile["song_ids"])
+    preferred = set()
+    if not current and needed and os.getenv("MUZIT_PREFER_REGISTERED_EXPLORATION") == "1":
+        preferred = {
+            sid for sid, title, artists in load_video_registry()
+            if sid in songs and songs[sid]["title"] == title and tuple(songs[sid]["artist"]) == artists
+        }
     ranked = rec.recommend(user, tags, n=needed, remember=False, genre_groups=groups,
-                           blocked=blocked, signals=signals, fixed_ids=fixed, reroll=bool(current)) if needed else []
+                           blocked=blocked, signals=signals, fixed_ids=fixed, reroll=bool(current),
+                           preferred_exploration_ids=preferred) if needed else []
     if len(ranked) < needed:
         raise RecommendationError("조건에 맞는 곡이 부족해요. 곡 선택이나 추천 조건을 바꿔 주세요.")
     generated = []
@@ -107,6 +116,8 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
                 reasons.append("장르 일치 · " + ", ".join(matched_genres))
         if row["source"] == "explore":
             reasons.append("다양한 곡을 들어볼 수 있도록 탐색 추천")
+            if sid in preferred:
+                reasons.append("YouTube 영상이 등록된 곡 우선")
         generated.append({"song_id": sid, "title": row["title"], "artists": row["artist"],
                           "score": round(row["score"], 4), "recommendation_reason": reasons or ["플레이리스트 인기도와 취향을 반영"]})
     if current:

@@ -17,7 +17,7 @@ from googleapiclient.errors import HttpError
 from database import SessionLocal, get_db
 import models
 from services.youtube_server import VERIFIED_CHANNELS, YouTubeExports, start_youtube_auth, finish_youtube_auth
-from services.youtube_integration import find_video
+from services.youtube_integration import find_video, search_candidates
 from services.taste import catalog
 from services.recommender import TAG_NAMES
 from team5_session import require_test_session
@@ -178,14 +178,18 @@ class TrackVideoRequest(BaseModel):
     song_id: int
 
 
-@router.post("/youtube/preview", dependencies=[Depends(require_test_session)])
-def preview_track(req: TrackVideoRequest):
+@router.post("/youtube/preview")
+def preview_track(req: TrackVideoRequest, session_id: str = Depends(require_test_session)):
     song = catalog()[0].get(req.song_id)
     if song is None:
         raise HTTPException(404, "추천 곡을 찾지 못했어요.")
-    key = os.getenv("YOUTUBE_API_KEY", "").strip()
-    if not key:
-        raise HTTPException(503, "서버에 YOUTUBE_API_KEY를 설정해 주세요.")
+
+    def lookup(track):
+        key = os.getenv("YOUTUBE_API_KEY", "").strip()
+        if not key:
+            raise HTTPException(503, "서버에 YOUTUBE_API_KEY를 설정해 주세요.")
+        with build("youtube", "v3", credentials=api_key.Credentials(key), cache_discovery=False) as youtube:
+            return search_candidates(youtube, track, None)
 
     def choose_candidate(_track, candidates):
         chosen = next((item for item in candidates if item.get("suggested")), candidates[0])
@@ -193,8 +197,8 @@ def preview_track(req: TrackVideoRequest):
 
     track = {"song_id": req.song_id, "title": song["title"], "artists": song["artist"]}
     try:
-        with build("youtube", "v3", credentials=api_key.Credentials(key), cache_discovery=False) as youtube:
-            video_id, reason = find_video(youtube, track, VERIFIED_CHANNELS, None, review=choose_candidate)
+        video_id, reason = find_video(None, track, VERIFIED_CHANNELS, None, review=choose_candidate,
+                                      cache_scope=session_id, lookup=lookup)
     except HttpError as exc:
         if exc.resp.status in (403, 429):
             raise youtube_failure(exc) from None
@@ -232,7 +236,7 @@ def create_export_preview(
         channel = destination_channel(youtube)
         preview_result = yt_exports.preview(
             youtube, owner=connected_preview_owner(session_id, token_row),
-            tracks=tracks, recommendation_id=req.recommendation_id,
+            tracks=tracks, recommendation_id=req.recommendation_id, cache_scope=session_id,
         )
     except (HttpError, GoogleAuthError, OSError) as exc:
         raise youtube_failure(exc) from None
