@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { uid } from '../data/catalog.js';
 
 const AppContext = createContext(null);
@@ -33,6 +34,7 @@ function createTeam5SessionToken() {
 }
 
 export function AppProvider({ children }) {
+  const navigate = useNavigate();
   const [results, setResults] = usePersistent('mp_results', []);
   const [playlists, setPlaylists] = usePersistent('mp_playlists', []);
   const [taste, setTaste] = usePersistent('mp_taste', []);
@@ -152,6 +154,8 @@ export function AppProvider({ children }) {
     if (!response.ok) throw new Error('YouTube 연결 해제에 실패했어요.');
     setYoutubeConnected(false);
     setLoginPending(false);
+    closeLogin();
+    navigate('/', { replace: true });
   };
 
 

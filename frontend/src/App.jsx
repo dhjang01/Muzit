@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import LoginModal from './components/LoginModal.jsx';
 import Landing from './pages/Landing.jsx';
@@ -24,6 +24,7 @@ function LoginRedirect() {
 
 export default function App() {
   const { refreshYoutubeStatus } = useApp();
+  const location = useLocation();
 
   // 다른 창(로그인 팝업)에서 돌아오면 연결 상태 다시 확인
   useEffect(() => {
@@ -43,7 +44,8 @@ export default function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        {/* 첫 화면 메뉴에서 로그아웃해도 앨범을 누르기 전으로 돌아간다. */}
+        <Route path="/" element={<Landing key={location.key} />} />
         <Route element={<Layout />}>
           <Route path="/login" element={<LoginRedirect />} />
           <Route path="/recommend" element={<Recommend />} />
