@@ -1,5 +1,7 @@
 **
 !requirements.txt
+!LAION-DISCO-LICENSE.txt
+!VIDEO-SOURCES.md
 !main.py
 !database.py
 !models.py

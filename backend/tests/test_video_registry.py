@@ -54,6 +54,34 @@ class RegistryTests(unittest.TestCase):
         find_video(youtube, self.track, {}, None)
         youtube.search.assert_called()
 
+    def test_metadata_ids_are_checked_once_before_saving(self):
+        entries = [
+            dict(self.track, song_id=i, video_id=f"{i:011d}", matched_on=date.today().isoformat())
+            for i in range(5)
+        ]
+        self.write([self.entry, *entries])
+        public = {"privacyStatus": "public", "uploadStatus": "processed"}
+        youtube = Mock()
+        videos = youtube.videos.return_value.list
+        videos.return_value.execute.return_value = {"items": [
+            {"id": entries[0]["video_id"], "status": public},
+            {"id": entries[1]["video_id"], "status": {**public, "privacyStatus": "private"}},
+            {"id": entries[2]["video_id"], "status": public,
+             "contentDetails": {"regionRestriction": {"blocked": ["KR"]}}},
+            {"id": entries[3]["video_id"], "status": public,
+             "contentDetails": {"regionRestriction": {"allowed": ["US"]}}},
+        ]}
+        result = preview_youtube_tracks(youtube, [self.track, *entries], {})
+        videos.assert_called_once()
+        self.assertEqual(videos.call_args.kwargs["id"], ",".join(t["video_id"] for t in entries))
+        self.assertEqual([x["song_id"] for x in result["savable_tracks"]], [42, 0])
+        self.assertEqual([x["song_id"] for x in result["excluded_tracks"]], [1, 2, 3, 4])
+        youtube.search.assert_not_called()
+        os.environ["MUZIT_REGISTERED_ONLY"] = "0"
+        with patch("services.youtube_integration.search_items", return_value=[]) as search:
+            preview_youtube_tracks(youtube, [self.track, entries[0], entries[4]], {})
+            search.assert_called_once()
+
     def test_mixed_list_only_searches_for_missing_songs(self):
         os.environ["MUZIT_REGISTERED_ONLY"] = "0"
         missing = dict(self.track, song_id=99, title="Unregistered")

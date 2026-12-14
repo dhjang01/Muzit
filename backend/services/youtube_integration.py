@@ -7,10 +7,12 @@ import unicodedata
 from collections import Counter, OrderedDict
 from concurrent.futures import Future
 from datetime import date
+from functools import lru_cache
 from html import unescape
 from pathlib import Path
 from threading import Lock
 from time import monotonic
+from types import MappingProxyType
 
 
 MV_MARKER = re.compile(r"\b(?:official\s+(?:music\s+)?video|m\s*/\s*v|mv|뮤직비디오)\b", re.I)
@@ -64,16 +66,33 @@ def _track_key(track):
     return track["song_id"], track["title"], tuple(track["artists"])
 
 
-def load_video_registry():
-    """Read only operator-reviewed mappings, never IDs supplied by the client."""
+_registry_lock = Lock()
+
+
+def _registry_snapshot():
+    """Keep one immutable snapshot per file revision and day."""
     path = os.getenv("MUZIT_VIDEO_REGISTRY", str(Path(__file__).with_name("youtube_registry.json"))).strip()
     if not path:
-        return {}
+        return {}, frozenset()
     try:
-        rows = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        file = Path(path).resolve()
+        stat = file.stat()
+        # Multiple tracks can be previewed in parallel on a cold server.
+        with _registry_lock:
+            return _read_registry(file, stat.st_mtime_ns, stat.st_size, date.today())
+    except OSError:
+        logging.getLogger(__name__).warning("YouTube video registry unavailable")
+        return {}, frozenset()
+
+
+@lru_cache(maxsize=2)
+def _read_registry(file, modified, size, today):
+    try:
+        rows = json.loads(file.read_text(encoding="utf-8-sig"))
         if not isinstance(rows, list):
             raise ValueError
         entries, videos, songs = {}, set(), set()
+        indexed = set()
         for row in rows:
             key = _track_key(row)
             video = row["video_id"]
@@ -85,17 +104,47 @@ def load_video_registry():
                 raise ValueError
             songs.add(key[0])
             videos.add(video)
-            if 0 <= (date.today() - date.fromisoformat(row["verified_on"])).days < 30:
+            matched = "matched_on" in row
+            stamp = row["matched_on" if matched else "verified_on"]
+            if 0 <= (today - date.fromisoformat(stamp)).days < 30:
                 entries[key] = video
-        return entries
+                if matched:
+                    indexed.add(video)
+        return MappingProxyType(entries), frozenset(indexed)
     except (OSError, KeyError, ValueError, TypeError):
         logging.getLogger(__name__).warning("YouTube video registry missing or invalid")
-        return {}
+        return {}, frozenset()
+
+
+def load_video_registry():
+    return _registry_snapshot()[0]
+
+
+def _export_registry(youtube, tracks):
+    """Recheck metadata-only IDs together before export. Missing videos use normal matching."""
+    entries, indexed = _registry_snapshot()
+    selected = {key: entries[key] for key in map(_track_key, tracks) if key in entries}
+    check = [v for v in selected.values() if v in indexed]
+    available = set()
+    for start in range(0, len(check), 50):
+        result = youtube.videos().list(
+            part="status,contentDetails", id=",".join(check[start:start + 50]),
+            fields="items(id,status(privacyStatus,uploadStatus),contentDetails(regionRestriction))",
+        ).execute()
+        for item in result.get("items", []):
+            status = item.get("status", {})
+            region = item.get("contentDetails", {}).get("regionRestriction", {})
+            if (status.get("privacyStatus") == "public" and status.get("uploadStatus") == "processed"
+                    and "KR" not in region.get("blocked", [])
+                    and ("allowed" not in region or "KR" in region["allowed"])):
+                available.add(item["id"])
+    return {k: v for k, v in selected.items() if v not in indexed or v in available}
 
 
 def preview_youtube_tracks(youtube, tracks, verified_channels, *, report=None, review=None, cache_scope=None):
     """Match tracks in input order, with optional verified channel mappings."""
-    registry = load_video_registry()
+    tracks = list(tracks)
+    registry = _export_registry(youtube, tracks)
     return build_preview(tracks, lambda track: find_video(
         youtube, track, verified_channels, report, review, registry=registry, cache_scope=cache_scope))
 
