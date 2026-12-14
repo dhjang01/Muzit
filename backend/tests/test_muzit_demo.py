@@ -70,6 +70,17 @@ class OfflineDemo(unittest.TestCase):
         self.assertCountEqual(self.labels("친구는 힙합 좋아하는데 나는 잔잔한 재즈가 좋아",
                                           ["잔잔한", "재즈"], "힙합 좋아하는데"), ["calm", "jazz"])
 
+    def test_public_demo_rollout(self):
+        for mode, host, enabled in (
+            ("public-demo", "muzit.duckdns.org", True),
+            ("public-demo", "localhost", False),
+            ("0", "muzit.duckdns.org", False),
+            ("1", "localhost", True),
+        ):
+            with patch.dict(os.environ, MUZIT_PREFER_REGISTERED_EXPLORATION=mode,
+                            YOUTUBE_REDIRECT_URI=f"https://{host}/auth/youtube/callback"):
+                self.assertEqual(recommender.prefer_registered_exploration(), enabled)
+
     def test_private_playlist_round_trip(self):
         for preference in ("0", "1"):
             for pin_count in (2, 3):

@@ -57,6 +57,15 @@ def resolve_conditions(activity, mood, label_ids):
     return tags, groups, unmatched
 
 
+def prefer_registered_exploration():
+    mode = os.getenv("MUZIT_PREFER_REGISTERED_EXPLORATION", "0")
+    # Temporary presentation rollout. Explicit 0/1 still overrides the deployment default.
+    return mode == "1" or (
+        mode == "public-demo"
+        and os.getenv("YOUTUBE_REDIRECT_URI") == "https://muzit.duckdns.org/auth/youtube/callback"
+    )
+
+
 def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile=None,
               label_ids=None, current_tracks=None, pinned_song_ids=(), seen_ids=(), user=None):
     rec = engine()
@@ -92,7 +101,7 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
     if profile:
         user.seen.update(profile["song_ids"])
     preferred = set()
-    if not current and needed and os.getenv("MUZIT_PREFER_REGISTERED_EXPLORATION") == "1":
+    if not current and needed and prefer_registered_exploration():
         preferred = {
             sid for sid, title, artists in load_video_registry()
             if sid in songs and songs[sid]["title"] == title and tuple(songs[sid]["artist"]) == artists
