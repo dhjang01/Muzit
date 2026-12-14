@@ -129,6 +129,8 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
                 reasons.append("YouTube 영상이 등록된 곡 우선")
         elif row["source"] == "registered_alternative":
             reasons.append("같은 조건에서 YouTube 영상이 등록된 곡으로 보충")
+        elif row["source"] == "genre_balance":
+            reasons.append("두 장르를 고르게 담기 위해 YouTube 영상이 등록된 곡으로 보충")
         generated.append({"song_id": sid, "title": row["title"], "artists": row["artist"],
                           "score": round(row["score"], 4), "recommendation_reason": reasons or ["플레이리스트 인기도와 취향을 반영"]})
     if current:

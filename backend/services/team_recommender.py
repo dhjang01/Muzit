@@ -294,6 +294,9 @@ class Recommender:
         if preferred_exploration_ids:
             self._prefer_available(cand, order, chosen, source, fixed_ids,
                                    preferred_exploration_ids, cols, genre_groups)
+            if len(genre_groups) == 2:
+                self._balance_genre_pair(cand, order, chosen, source, fixed_ids,
+                                         preferred_exploration_ids, cols, genre_groups)
 
         result = []
         for pos in chosen:
@@ -347,6 +350,67 @@ class Recommender:
                 source[pos] = "registered_alternative"
                 break
             self._artist_add(cand[chosen[slot]], counts)
+
+    def _balance_genre_pair(self, cand, order, chosen, source, fixed_ids, available, cols, groups):
+        """After exact substitutions, balance the two requested genres across the list."""
+        target = min(3, (len(chosen) + len(fixed_ids)) // 2)
+        membership = np.column_stack([self.vec[:, g].any(axis=1) for g in groups])
+        counts = np.zeros(2, dtype=int)
+        artists = {}
+        taken = set(chosen)
+        for sid in fixed_ids:
+            if sid in self.id2idx:
+                idx = self.id2idx[sid]
+                counts += membership[idx]
+                self._artist_add(idx, artists)
+        for pos in chosen:
+            counts += membership[cand[pos]]
+            self._artist_add(cand[pos], artists)
+
+        def replace(slot, genre):
+            old = cand[chosen[slot]]
+            required = [c for c in cols if not np.isnan(self.tags[old, c])]
+            other = 1 - genre
+            keep_other = membership[old, other] and counts[other] <= target
+            for artist in self.artists[old]:
+                artists[artist] -= 1
+            for p in order:
+                idx = cand[p]
+                if p in taken or not membership[idx, genre] or int(self.ids[idx]) not in available:
+                    continue
+                if keep_other and not membership[idx, other]:
+                    continue
+                if not self._artist_ok(idx, artists) or any(np.isnan(self.tags[idx, c]) for c in required):
+                    continue
+                counts[:] -= membership[old]
+                counts[:] += membership[idx]
+                chosen[slot] = int(p)
+                taken.add(int(p))
+                source[int(p)] = "genre_balance"
+                self._artist_add(idx, artists)
+                return True
+            self._artist_add(old, artists)
+            return False
+
+        # An unresolved intersection may use either genre, scarcest first.
+        for slot, pos in enumerate(chosen):
+            idx = cand[pos]
+            if int(self.ids[idx]) not in available and membership[idx].all():
+                for genre in sorted((0, 1), key=counts.__getitem__):
+                    if replace(slot, genre):
+                        break
+
+        # Never displace pins, mandatory tracks or a match for both genres.
+        if min(counts) >= target:
+            return
+        rank = np.empty_like(order)
+        rank[order] = np.arange(len(order))
+        for genre in (0, 1):
+            for slot in sorted(range(len(chosen)), key=lambda s: rank[chosen[s]], reverse=True):
+                if counts[genre] >= target:
+                    break
+                if not membership[cand[chosen[slot]], genre]:
+                    replace(slot, genre)
 
     def _reroll_positions(self, cand, order, n):
         # Keep the highest scoring eligible replacements. Broaden the rank window

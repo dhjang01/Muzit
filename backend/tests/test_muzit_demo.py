@@ -158,6 +158,55 @@ class OfflineDemo(unittest.TestCase):
             self.assertTrue(all((t["song_id"], t["title"], tuple(t["artists"])) in registry
                                 for t in result[2:]))
 
+    def test_pair_balance_keeps_registered_intersection_and_respects_exclusions(self):
+        songs = [
+            dict(song_id=i, title=str(i), artist=[str(i)], playlist_count=100-i,
+                 genre=["A", "B"] if i < 2 else ["A"] if i < 15 else ["B"])
+            for i in range(25)
+        ]
+        engine = recommender.Recommender(songs, seed=11)
+        groups = [[len(recommender.TAG_IDX) + i] for i in range(2)]
+        user = engine.new_user()
+        user.excluded.add(15)
+
+        def pick(n, registered):
+            return engine.recommend(user, [], n=n, remember=False, genre_groups=groups,
+                                    blocked={16}, reroll=True, preferred_exploration_ids=registered)
+
+        self.assertEqual([t["song_id"] for t in pick(10, set())], list(range(10)))
+        for n, target in [(3, 1), (5, 2), (10, 3), (15, 3)]:
+            tracks = pick(n, set(range(1, 25)))
+            ids = {t["song_id"] for t in tracks}
+            self.assertEqual(len(ids), n)
+            self.assertIn(1, ids)
+            self.assertFalse(ids & {0, 15, 16})
+            for genre in ("A", "B"):
+                self.assertGreaterEqual(sum(genre in t["genre"] for t in tracks), target)
+
+    def test_pair_demo_preserves_required_song_and_pin(self):
+        args = dict(favorite_song_ids=[565118], activity=None, mood=None,
+                    favorite_mode="mix", limit=10, label_ids=["ballad", "jazz"])
+        engine = rec.engine()
+        groups = recommender.resolve_conditions(None, None, args["label_ids"])[1]
+        with patch.dict(os.environ, MUZIT_PREFER_REGISTERED_EXPLORATION="1"), \
+                patch.object(engine, "rng", np.random.default_rng(15)):
+            tracks = recommender.recommend(**args)["tracks"]
+            seen = set()
+            for turn in range(4):
+                ids = [t["song_id"] for t in tracks]
+                self.assertEqual(len(set(ids)), 10)
+                self.assertEqual(ids[0], 565118)
+                for group in groups:
+                    self.assertGreaterEqual(sum(engine.vec[engine.id2idx[s], group].any() for s in ids), 3)
+                if turn == 3:
+                    break
+                seen.update(ids)
+                new = recommender.recommend(**args, current_tracks=tracks, pinned_song_ids=[ids[4]],
+                                            seen_ids=seen)["tracks"]
+                self.assertEqual(new[4], tracks[4])
+                self.assertEqual({t["song_id"] for t in new} & seen, {ids[0], ids[4]})
+                tracks = new
+
     def round_trip(self, pin_count):
         database = create_engine("sqlite://")
         self.addCleanup(database.dispose)
