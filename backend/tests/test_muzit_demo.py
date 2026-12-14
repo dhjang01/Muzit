@@ -118,6 +118,52 @@ class OfflineDemo(unittest.TestCase):
         self.assertIn(track, mixed)
         self.assertEqual(top(mixed), top(baseline))
 
+    def test_registered_alternative_keeps_conditions_and_uses_its_own_score(self):
+        songs = [
+            dict(song_id=i, title=str(i), artist=[str(i)], genre=[genre],
+                 activity_scores={"운동": value}, playlist_count=1)
+            for i, genre, value in [(1, "힙합", 100), (2, "팝", 100), (3, "힙합", None),
+                                    (4, "힙합", 85), (5, "힙합", 80), (6, "힙합", 75)]
+        ]
+        engine = recommender.Recommender(songs)
+        group = [len(recommender.TAG_IDX) + engine.genre_list.index("힙합")]
+        user = engine.new_user()
+        user.excluded.add(4)
+
+        def pick(available, reroll, blocked=()):
+            return engine.recommend(user, ["운동"], n=1, remember=False, genre_groups=[group],
+                                    blocked=blocked, reroll=reroll, preferred_exploration_ids=available)[0]
+
+        for reroll in (True, False):
+            original = pick(set(), reroll)
+            self.assertEqual(original["song_id"], 1)
+            self.assertEqual(pick({2, 3, 4}, reroll), original)
+            alternative = pick({2, 3, 4, 5, 6}, reroll)
+            self.assertEqual(alternative["song_id"], 5)
+            self.assertEqual(alternative["score"], pick(set(), reroll, {1})["score"])
+            self.assertLess(alternative["score"], original["score"])
+            self.assertEqual(alternative["source"], "registered_alternative")
+            self.assertEqual(pick({5, 6}, reroll, {5})["song_id"], 6)
+
+    def test_unregistered_required_song_and_pin_survive_demo_reroll(self):
+        args = dict(favorite_song_ids=[565118], activity=None, mood="calm",
+                    favorite_mode="mix", limit=10, label_ids=["jazz"])
+        registry = load_video_registry()
+        with patch.dict(os.environ, MUZIT_PREFER_REGISTERED_EXPLORATION="1"), \
+                patch.object(rec.engine(), "rng", np.random.default_rng(15)), \
+                patch.object(recommender, "load_video_registry", return_value={}) as lookup:
+            initial = recommender.recommend(**args)["tracks"]
+            before = [t["song_id"] for t in initial]
+            self.assertEqual(before[0], 565118)
+            lookup.return_value = {k: v for k, v in registry.items() if k[0] not in before}
+            result = recommender.recommend(**args, current_tracks=initial, pinned_song_ids=before[1:2],
+                                           seen_ids=before)["tracks"]
+            self.assertEqual(result[:2], initial[:2])
+            self.assertEqual(len({t["song_id"] for t in result}), 10)
+            self.assertTrue(all(t["song_id"] not in before for t in result[2:]))
+            self.assertTrue(all((t["song_id"], t["title"], tuple(t["artists"])) in registry
+                                for t in result[2:]))
+
     def round_trip(self, pin_count):
         database = create_engine("sqlite://")
         self.addCleanup(database.dispose)

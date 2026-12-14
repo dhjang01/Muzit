@@ -101,7 +101,7 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
     if profile:
         user.seen.update(profile["song_ids"])
     preferred = set()
-    if not current and needed and prefer_registered_exploration():
+    if needed and prefer_registered_exploration():
         preferred = {
             sid for sid, title, artists in load_video_registry()
             if sid in songs and songs[sid]["title"] == title and tuple(songs[sid]["artist"]) == artists
@@ -127,6 +127,8 @@ def recommend(favorite_song_ids, activity, mood, favorite_mode, limit=3, profile
             reasons.append("다양한 곡을 들어볼 수 있도록 탐색 추천")
             if sid in preferred:
                 reasons.append("YouTube 영상이 등록된 곡 우선")
+        elif row["source"] == "registered_alternative":
+            reasons.append("같은 조건에서 YouTube 영상이 등록된 곡으로 보충")
         generated.append({"song_id": sid, "title": row["title"], "artists": row["artist"],
                           "score": round(row["score"], 4), "recommendation_reason": reasons or ["플레이리스트 인기도와 취향을 반영"]})
     if current:

@@ -291,6 +291,9 @@ class Recommender:
         else:
             chosen, source = self._initial_positions(cand, score, order, n, fixed_ids,
                                                       preferred_exploration_ids)
+        if preferred_exploration_ids:
+            self._prefer_available(cand, order, chosen, source, fixed_ids,
+                                   preferred_exploration_ids, cols, genre_groups)
 
         result = []
         for pos in chosen:
@@ -309,6 +312,41 @@ class Recommender:
         if remember:
             user.seen.update(r["song_id"] for r in result)
         return result
+
+    def _prefer_available(self, cand, order, chosen, source, fixed_ids, available, cols, genre_groups):
+        """Fill only unresolved positions with eligible songs from the same ranking."""
+        missing = [i for i, p in enumerate(chosen) if int(self.ids[cand[p]]) not in available]
+        if not missing:
+            return
+        # Fixed songs are assembled separately by the caller. Keep the original
+        # positions when no equivalent registered candidate survives the filters.
+        reserved = set(chosen)
+        counts = {}
+        for sid in fixed_ids:
+            if sid in self.id2idx:
+                self._artist_add(self.id2idx[sid], counts)
+        for pos in chosen:
+            self._artist_add(cand[pos], counts)
+        for slot in missing:
+            old = cand[chosen[slot]]
+            for artist in self.artists[old]:
+                counts[artist] -= 1
+            required = [c for c in cols if not np.isnan(self.tags[old, c])]
+            groups = [g for g in genre_groups if self.vec[old, g].any()]
+            for candidate in order:
+                pos = int(candidate)
+                idx = cand[pos]
+                if pos in reserved or int(self.ids[idx]) not in available or not self._artist_ok(idx, counts):
+                    continue
+                if any(np.isnan(self.tags[idx, c]) for c in required):
+                    continue
+                if any(not self.vec[idx, g].any() for g in groups):
+                    continue
+                chosen[slot] = pos
+                reserved.add(pos)
+                source[pos] = "registered_alternative"
+                break
+            self._artist_add(cand[chosen[slot]], counts)
 
     def _reroll_positions(self, cand, order, n):
         # Keep the highest scoring eligible replacements. Broaden the rank window
