@@ -44,7 +44,8 @@ export default function LogoutModal({ open, onClose }) {
       >
         <h2>로그아웃</h2>
         <p className="modal-desc">
-          로그아웃하면 YouTube 연결이 해제돼요. 추천 기능은 로그인 없이도 계속 쓸 수 있어요.
+          로그아웃하면 뮤짓에서 이 세션의 YouTube 인증 정보를 삭제해요.
+          앱 권한은 <a style={{color: 'inherit'}} href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google 계정 연결 관리</a>에서 철회할 수 있어요.
         </p>
 
         {error && <p className="modal-error">{error}</p>}

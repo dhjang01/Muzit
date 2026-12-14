@@ -121,12 +121,18 @@
   transition: opacity 0.15s;
 }
 
-.intro-hint {
-  position: absolute; left: 0; right: 0; bottom: 18vh;
-  text-align: center; color: var(--muted);
-  animation: hintPulse 2s ease-in-out infinite;
+.landing[data-stage='intro'] { --s: min(320px,70vw,calc(100dvh - 188px)); overflow-y: auto; }
+.landing[data-stage='intro'] .lc-wrap { top: max(16px,calc((100dvh - var(--s)) / 2 - 58px)); }
+.intro-footer {
+  position: absolute; inset-inline: 12px; text-align: center; line-height: 1.55;
+  top: max(calc(var(--s) + 38px),calc((100dvh + var(--s)) / 2 - 30px));
+  padding-bottom: max(16px,env(safe-area-inset-bottom)); font-size: 14px; word-break: keep-all;
 }
-@keyframes hintPulse { 50% { opacity: 0.4; } }
+.intro-footer p:first-child { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+.policy-links { display: flex; gap: 4px 16px; justify-content: center; flex-wrap: wrap; font-size: 13px; }
+.policy-links a { padding: 10px 0; text-underline-offset: 4px; color: inherit; }
+.tracklist .policy-links { margin-top: 12px; justify-content: flex-start; }
+.service-notice { line-height: 1.6; word-break: keep-all; max-height: 92dvh; overflow: auto; }
 
 /* 우측 트랙리스트 */
 .tracklist {

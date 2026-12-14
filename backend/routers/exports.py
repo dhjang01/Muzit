@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from google.oauth2.credentials import Credentials
 from google.auth import api_key
-from google.auth.exceptions import GoogleAuthError
+from google.auth.exceptions import GoogleAuthError, RefreshError
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
@@ -56,6 +56,40 @@ def get_youtube_client(token_row):
         scopes=token_row.scopes,
     )
     return build("youtube", "v3", credentials=creds)
+
+
+NO_CHANNEL = "연결한 계정에서 YouTube 채널을 찾지 못했어요. YouTube에서 채널을 만들거나 채널이 있는 계정으로 다시 로그인해 주세요."
+
+
+def youtube_failure(error):
+    """Do not forward Google request URLs, credentials or raw error payloads."""
+    status = getattr(getattr(error, "resp", None), "status", None)
+    details = getattr(error, "error_details", None) or []
+    reasons = {item.get("reason") for item in details if isinstance(item, dict)}
+    if "youtubeSignupRequired" in reasons:
+        return HTTPException(409, NO_CHANNEL)
+    if status == 401 or isinstance(error, RefreshError):
+        return HTTPException(401, "YouTube 인증을 확인할 수 없어요. 뮤짓에서 로그아웃한 뒤 Google로 다시 로그인해 주세요.")
+    if reasons & {"quotaExceeded", "dailyLimitExceeded", "dailyLimitExceededUnreg"}:
+        return HTTPException(429, "YouTube API 할당량을 모두 사용했어요. 한도가 초기화된 후 다시 시도해 주세요.")
+    if status == 429 or reasons & {"rateLimitExceeded", "userRateLimitExceeded"}:
+        return HTTPException(429, "YouTube 요청이 많아요. 잠시 후 다시 시도해 주세요.")
+    if status == 403:
+        return HTTPException(403, "YouTube가 요청을 허용하지 않았어요. 연결한 채널과 앱 권한을 확인해 주세요.")
+    return HTTPException(502, "YouTube 응답을 확인하지 못했어요. 저장 중이었다면 내 채널에서 결과를 먼저 확인해 주세요.")
+
+
+def destination_channel(youtube):
+    response = youtube.channels().list(
+        part="snippet", mine=True, fields="items(id,snippet/title)", maxResults=2
+    ).execute()
+    channels = response.get("items", [])
+    if not channels:
+        raise HTTPException(409, NO_CHANNEL)
+    if len(channels) != 1:
+        raise HTTPException(409, "저장할 채널을 확인할 수 없어요. 사용할 YouTube 채널을 선택해 다시 로그인해 주세요.")
+    channel = channels[0]
+    return channel["snippet"]["title"] or channel["id"]
 
 
 @router.get("/auth/youtube/status")
@@ -161,7 +195,11 @@ def preview_track(req: TrackVideoRequest):
     try:
         with build("youtube", "v3", credentials=api_key.Credentials(key), cache_discovery=False) as youtube:
             video_id, reason = find_video(youtube, track, VERIFIED_CHANNELS, None, review=choose_candidate)
-    except (HttpError, GoogleAuthError, OSError):
+    except HttpError as exc:
+        if exc.resp.status in (403, 429):
+            raise youtube_failure(exc) from None
+        raise HTTPException(502, "YouTube 영상 조회에 실패했어요.") from None
+    except (GoogleAuthError, OSError):
         raise HTTPException(502, "YouTube에서 영상을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.") from None
     return {"song_id": req.song_id, "video_url": f"https://www.youtube.com/watch?v={video_id}" if video_id else None,
             "reason": reason}
@@ -190,11 +228,15 @@ def create_export_preview(
         {"song_id": t["song_id"], "title": t["title"], "artists": t["artists"]}
         for t in recommended_tracks
     ]
-    preview_result = yt_exports.preview(
-        youtube, owner=connected_preview_owner(session_id, token_row),
-        tracks=tracks, recommendation_id=req.recommendation_id,
-    )
-    return preview_result
+    try:
+        channel = destination_channel(youtube)
+        preview_result = yt_exports.preview(
+            youtube, owner=connected_preview_owner(session_id, token_row),
+            tracks=tracks, recommendation_id=req.recommendation_id,
+        )
+    except (HttpError, GoogleAuthError, OSError) as exc:
+        raise youtube_failure(exc) from None
+    return {**preview_result, "channel_title": channel}
 
 
 class ExportConfirmRequest(BaseModel):
@@ -266,6 +308,8 @@ def save_export_playlist(
             title=req.playlist_title,
             recommendation_id=req.recommendation_id,
         )
+    except (HttpError, GoogleAuthError, OSError) as exc:
+        raise youtube_failure(exc) from None
     except (ValueError, RuntimeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
 

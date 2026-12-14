@@ -8,9 +8,6 @@ import {
 } from '../api/client.js';
 import "../styles/SavePlaylistModal.css";
 
-// 같은 곡 조합의 미리보기는 한 번만 요청
-const previewCache = new Map();
-
 export default function SavePlaylistModal({
     open,
     tracks,
@@ -28,6 +25,7 @@ export default function SavePlaylistModal({
     const [error, setError] = useState('');
     const [titleError, setTitleError] = useState(false);
     const [playingId, setPlayingId] = useState(null);
+    const requestRef = useRef(null);
 
     const validSongIds = (tracks ?? [])
         .map((t) => Number(t.songId ?? t.id))
@@ -47,7 +45,10 @@ export default function SavePlaylistModal({
     }, [open]);
 
     useEffect(() => {
-        if (!open || !recommendationId || !songIdsKey) return;
+        if (!open || !recommendationId || !songIdsKey) {
+            requestRef.current = null;
+            return;
+        }
 
         let cancelled = false;
 
@@ -59,16 +60,14 @@ export default function SavePlaylistModal({
             setPlayingId(null);
 
             try {
-                let promise = previewCache.get(previewKey);
-
-                if (!promise) {
+                // Share a request during a single opening only. Recheck the channel on reopen.
+                if (requestRef.current?.key !== previewKey) {
                     const { validSongIds: currentIds } = latestRef.current;
-                    promise = previewExport(recommendationId, currentIds);
-                    previewCache.set(previewKey, promise);
-                    promise.catch(() => previewCache.delete(previewKey));
+                    requestRef.current = {
+                        key: previewKey, promise: previewExport(recommendationId, currentIds)
+                    };
                 }
-
-                const result = await promise;
+                const result = await requestRef.current.promise;
                 if (cancelled) return;
 
                 setPreview(result);
@@ -141,9 +140,6 @@ export default function SavePlaylistModal({
         setSaving(true);
         setError('');
 
-        setSaving(true);
-        setError('');
-
         try {
             let confirmedPreview = preview;
 
@@ -165,12 +161,12 @@ export default function SavePlaylistModal({
                 throw new Error('플레이리스트 저장 결과를 확인할 수 없어요.');
             }
 
-            previewCache.delete(previewKey);
             onSaved?.({
                 result,
                 title: title.trim() || '나의 추천 플레이리스트',
             });
         } catch (e) {
+            setPreview(null);
             setError(e.message || '플레이리스트 저장에 실패했어요.');
         } finally {
             setSaving(false);
@@ -213,6 +209,12 @@ export default function SavePlaylistModal({
             }
         >
             <div className="save-playlist-content">
+                {preview?.channel_title && (
+                    <p style={{ overflowWrap: 'anywhere', lineHeight: 1.6 }}>
+                        YouTube 채널 <strong>{preview.channel_title}</strong>에
+                        {' '}<strong>비공개</strong> 재생목록으로 저장해요.
+                    </p>
+                )}
                 <div className="save-title-field">
                     {/* <label htmlFor="save-playlist-title">플레이리스트 제목</label> */}
                     <input

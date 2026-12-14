@@ -1,3 +1,5 @@
+import { cachedVideoId, rememberVideoId } from './videoCache.js';
+export { rememberVideoId };
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 const SESSION_KEY = 'mp_team5_session';
@@ -165,16 +167,8 @@ export function getTasteReport(scope = 'session') {
 // 곡별 YouTube 영상 ID 조회
 // 한 번 조회한 영상 ID는 localStorage에 저장
 export async function getVideoId(song_id) {
-  let cache = {};
-
-  try {
-    cache = JSON.parse(localStorage.getItem('video_ids') || '{}');
-  } catch {
-    cache = {};
-  }
-
-  // 이미 저장된 영상 ID가 있으면 재검색하지 않음
-  if (cache[song_id]) return cache[song_id];
+  const cached = cachedVideoId(song_id);
+  if (cached) return cached;
 
   const response = await request('/youtube/preview', {
     method: 'POST',
@@ -185,27 +179,11 @@ export async function getVideoId(song_id) {
     ? new URL(response.video_url).searchParams.get('v')
     : null;
 
-  if (videoId) {
-    cache[song_id] = videoId;
-    localStorage.setItem('video_ids', JSON.stringify(cache));
-  }
+  if (videoId) rememberVideoId(song_id, videoId);
 
   return videoId;
 }
 
-// 사용자가 선택한 영상 ID 저장
-export function rememberVideoId(song_id, video_id) {
-  let cache = {};
-
-  try {
-    cache = JSON.parse(localStorage.getItem('video_ids') || '{}');
-  } catch {
-    cache = {};
-  }
-
-  cache[song_id] = video_id;
-  localStorage.setItem('video_ids', JSON.stringify(cache));
-}
 
 
 // 서버에 저장된 내 플레이리스트 목록 (review_id, tracks, has_context_tags, rating, dislikes 포함)

@@ -114,8 +114,8 @@ export default function LoginModal() {
       >
         <h2>Muzit 시작하기</h2>
         <p className="modal-desc">
-          Google로 로그인하면 추천받은 곡을 내 YouTube 재생목록으로 저장할 수 있어요.
-          로그인하지 않아도 추천까지는 사용할 수 있어요.
+          Google로 로그인하면 내 비공개 YouTube 재생목록을 불러오고 추천곡을 저장할 수 있어요.
+          로그인 없이도 추천받을 수 있어요.
         </p>
 
         <p className="modal-status">
@@ -140,8 +140,8 @@ export default function LoginModal() {
           </>
         ) : (
           <>
-            <button className="btn primary" onClick={handleLogin} disabled={loading || loginPending}>
-              {loginPending ? '로그인 창에서 계속해 주세요…' : 'Google로 로그인'}
+            <button className="btn primary" onClick={handleLogin} disabled={loading}>
+              {loginPending ? '로그인 창 다시 열기' : 'Google로 로그인'}
             </button>
             <button className="btn" onClick={onClose}>나중에 하기</button>
           </>

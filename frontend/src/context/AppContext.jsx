@@ -148,12 +148,10 @@ export function AppProvider({ children }) {
   };
 
   const logoutYoutube = async () => {
-    try {
-      await apiFetch('/auth/youtube/logout', { method: 'POST' });
-    } finally {
-      setYoutubeConnected(false);
-      setLoginPending(false);
-    }
+    const response = await apiFetch('/auth/youtube/logout', { method: 'POST' });
+    if (!response.ok) throw new Error('YouTube 연결 해제에 실패했어요.');
+    setYoutubeConnected(false);
+    setLoginPending(false);
   };
 
 

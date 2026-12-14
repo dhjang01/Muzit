@@ -6,6 +6,7 @@ import { MENUS } from '../data/menus.js';
 import Splash from '../components/Splash.jsx';
 import LogoutModal from '../components/LogoutModal.jsx';
 import { useApp } from '../context/AppContext.jsx';
+import { PolicyLinks } from '../components/ServiceNotice.jsx';
 
 let splashPlayed = false; // 새로고침 전까지 한 번만 재생
 
@@ -17,9 +18,8 @@ export default function Landing() {
 
   const [splash, setSplash] = useState(!splashPlayed);
   const logoRef = useRef(null);
-  const pendingLogin = useRef(false); // 이동 후 로그인 팝업을 띄울지 여부
 
-  const { youtubeConnected, openLogin } = useApp();
+  const { youtubeConnected } = useApp();
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const finishSplash = () => {
@@ -34,10 +34,6 @@ export default function Landing() {
     setTimeout(() => setCoverOut(true), 1300); // 3) 앨범 커버 페이드 아웃 (0.6초)
     setTimeout(() => {                         // 4) 페이지 이동 + (필요하면) 로그인 팝업
       navigate(to, { state: { fromMenu: true } });
-      if (to === '/recommend' && pendingLogin.current) {
-        pendingLogin.current = false;
-        openLogin();
-      }
     }, 1900);
   };
 
@@ -46,8 +42,7 @@ export default function Landing() {
       if (youtubeConnected) {
         setLogoutOpen(true);          // 연결됨 → 메뉴 화면 위에 로그아웃 팝업
       } else {
-        pendingLogin.current = true;  // 미연결 → 이동 후 로그인 팝업
-        go('/recommend');
+        go('/login');
       }
       return;
     }
@@ -67,6 +62,13 @@ export default function Landing() {
         className="lc-wrap"
         onClick={stage === 'intro' ? () => setStage('main') : undefined}
         role={stage === 'intro' ? 'button' : undefined}
+        tabIndex={stage === 'intro' ? 0 : undefined}
+        onKeyDown={stage === 'intro' ? (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setStage('main');
+          }
+        } : undefined}
         aria-label="시작하기"
       >
         <div className="lc-cd">
@@ -87,9 +89,15 @@ export default function Landing() {
         </div>
       </div>
 
-      {stage === 'intro' && !splash && <p className="intro-hint">앨범을 눌러 시작하세요</p>}
+      {stage === 'intro' && !splash && (
+        <footer className="intro-footer">
+          <p>앨범을 눌러 시작하세요</p>
+          <p><strong>YouTube</strong>로 추천곡을 듣고 재생목록에 저장하세요.</p>
+          <PolicyLinks />
+        </footer>
+      )}
 
-      <nav className="tracklist">
+      <nav className="tracklist" inert={stage === 'intro' ? '' : undefined}>
         <h2>Tracks</h2>
         <ol>
           {MENUS.map((m, i) => (
@@ -103,6 +111,7 @@ export default function Landing() {
             </li>
           ))}
         </ol>
+        {stage === 'main' && <PolicyLinks />}
       </nav>
 
       <LogoutModal open={logoutOpen} onClose={() => setLogoutOpen(false)} />

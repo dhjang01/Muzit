@@ -272,7 +272,7 @@
 }
 
 @media (max-height: 490px) and (orientation: landscape) {
-  .intro-hint { bottom: 4dvh; }
+  .landing[data-stage='intro'] { --s: max(108px,min(52vw,calc(100dvh - 160px))); }
   .mobile-bar { padding-block: 0; }
   .layout:has(.content :is(input,textarea):focus) .mobile-tabs { display: none; }
   .mobile-tabs a { min-height: 46px; flex-direction: row; gap: 8px; }

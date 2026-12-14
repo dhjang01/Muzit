@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>개인정보처리방침 · Muzit (뮤짓)</title>
+  <style>
+    :root{color-scheme:light dark;--accent:#b31839;--line:#e9dcda}
+    body{font:16px/1.65 system-ui,sans-serif;margin:0;background:#fffaf8;color:#302628;word-break:keep-all;overflow-wrap:anywhere}
+    main{max-width:980px;margin:auto;padding:clamp(18px,4vw,42px) 6%}
+    nav,footer{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+    nav strong{font-size:24px;color:var(--accent);margin-right:auto}
+    h1{font-size:clamp(25px,4vw,36px);margin:24px 0 0}
+    h2{font-size:19px;color:var(--accent);margin:0 0 8px}
+    p{margin:0 0 10px}
+    a{color:inherit;text-underline-offset:4px}
+    article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:24px 44px;margin:26px auto}
+    section,footer{border-top:1px solid var(--line);padding-top:16px}
+    @media(prefers-color-scheme:dark){body{background:#161415;color:#fff6f3;--accent:#ff8499;--line:#463e40}}
+  </style>
+</head>
+<body><main>
+  <nav><strong>Muzit</strong><a href="/">앱 열기</a><a href="/about">서비스 소개</a><a href="/terms">이용약관</a></nav>
+  <h1>개인정보처리방침</h1>
+  <p>2026년 12월 15일 개정 · 가천대학교 P-실무프로젝트 5조</p>
+  <article>
+    <section><h2>YouTube 연동과 Google 권한</h2>
+      <p>뮤짓은 YouTube API Services로 추천곡의 제목과 가수를 검색하고 영상 후보를 보여 줍니다. 썸네일을 불러오거나 삽입 영상을 재생하면 Google이 기기 정보와 쿠키 등을 처리할 수 있습니다. <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a></p>
+      <p>재생목록 링크를 입력하면 곡 정보를 조회해 취향과 대조합니다. Google 계정 연결 후에는 접근을 허용한 비공개 목록도 읽을 수 있습니다. 저장 전 채널 이름을 확인하고, 사용자가 저장을 요청하면 선택한 영상으로 비공개 재생목록을 만듭니다.</p>
+    </section>
+    <section><h2>보관 기간과 삭제</h2>
+      <p>서버는 재생목록 식별자, 곡 선택과 저장 결과를 처리하며 Google 액세스·갱신 토큰을 암호화해 저장합니다. 로그아웃하면 해당 세션의 토큰과 비공개 취향 재생목록 연결 기록을 삭제합니다. 권한은 <a href="https://myaccount.google.com/connections">Google 계정 연결 관리</a>에서 철회할 수 있습니다.</p>
+      <p>팀은 시연 종료 후 7일 이내에 서버의 취향, 재생목록 연결·저장 내역, 추천·평가 기록과 인증 토큰을 삭제하며 다음 버전으로 이전하지 않습니다. YouTube에 만든 목록은 본인이 YouTube에서 삭제할 때까지 남습니다.</p>
+    </section>
+    <section><h2>추천과 취향 분석</h2>
+      <p>게스트도 추천을 받을 수 있습니다. 서버는 임의의 세션 식별자에 선호곡·가수, 선택한 상황과 분위기, 재생목록에서 고른 곡, 추천과 평가를 연결해 취향 조회와 재추천에 사용합니다. ‘내 취향 초기화’로 취향을 삭제할 수 있습니다.</p>
+      <p>문장 분석을 요청하면 입력 문장을 OpenAI API에 보냅니다. 이름이나 연락처를 입력하지 마세요. 앱과 데이터베이스는 AWS 서울 리전에서 운영합니다.</p>
+    </section>
+    <section><h2>이 기기에 남는 정보</h2>
+      <p>브라우저의 로컬 저장소에 세션 식별자, 연결 상태, 취향, 추천·재생목록 기록, 화면 설정을 저장합니다. 영상 미리보기용 ID는 최대 7일간 재사용하고 기한이 지난 항목은 다음 캐시 접근 시 정리합니다. 약관 확인 여부는 현재 탭의 세션 저장소에 기록합니다.</p>
+      <p>로컬 기록은 탭을 닫아도 남을 수 있습니다. 공용 기기에서는 로그아웃한 뒤 브라우저 설정에서 뮤짓의 사이트 데이터를 삭제하세요. 이 작업으로 서버의 기록까지 지워지지는 않습니다.</p>
+    </section>
+  </article>
+  <footer>열람·정정·삭제 문의 <a href="mailto:dhjang01@gmail.com">dhjang01@gmail.com</a>이용 시각과 기능을 알려 주세요. 비밀번호와 인증 정보는 보내지 마세요.</footer>
+</main></body></html>
