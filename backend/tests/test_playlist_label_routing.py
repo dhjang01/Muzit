@@ -26,6 +26,51 @@ MAKE_SAMPLE = Path(__file__).resolve().parents[2] / "make_sample.py"
 
 
 class PlaylistLabelRoutingTests(unittest.TestCase):
+    def test_explicit_music_request_with_partial_or_misclassified_extraction(self):
+        # Simulate omissions, merged keywords, and spurious title/filter
+        # warnings without depending on a particular model response.
+        cases = [
+            ("퇴근길 지하철에서 들을 힙합", ["퇴근길"], [], "commute hiphop", []),
+            ("운동하면서 듣는 힙합 추천 좀 ㄱㄱ", ["운동"], [], "exercise hiphop", []),
+            ("친구는 힙합 좋아하는데 나는 잔잔한 재즈가 좋아", ["힙합", "재즈"], [], "calm jazz", []),
+            ("공부할 때 집중하기 좋은 잔잔한 피아노 연주곡 추천해 줘", ["공부", "잔잔한"], [],
+             "study focus calm piano instrumental", ["피아노", "연주곡"]),
+            ("발라드는 빼고 신나는 댄스곡만 틀어줘", ["발라드", "신나는 댄스곡"], [],
+             "energetic dance", ["발라드는 빼고"]),
+            ("오늘은 팝이랑 록을 섞어서 듣고 싶어", ["록"], ["오늘은", "섞어서", "듣고 싶어"], "pop rock", []),
+            ("기분이 축 처질 때 듣는 슬픈 발라드", ["기분이 축 처질 때"], ["슬픈 발라드"], "sad ballad", []),
+            ("운동할때 듣기좋은 신나느 힙합 추천해줘", ["운동할때", "신나느"], ["힙합 추천해줘"],
+             "exercise energetic hiphop", []),
+            ("재즈를 제외하고 차분한 팝과 클래식", ["차분한"], ["재즈를 제외하고"],
+             "calm pop classical", ["재즈를 제외하고"]),
+        ]
+        with patch.object(pipeline, "get_matcher") as embed:
+            for text, intents, warnings, expected, unsupported in cases:
+                with self.subTest(text=text):
+                    items = [dict(role=role, keyword=term, evidence=term)
+                             for role, terms in [("intent", intents), ("unsupported", warnings)]
+                             for term in terms]
+                    response = self.analyze(text, items)
+                    self.assertEqual({r["id"] for r in response["labels"]}, set(expected.split()))
+                    self.assertEqual(response["unsupported_conditions"], unsupported)
+                    self.assertNotIn("uplift", [r["id"] for r in response["replacements"]])
+        embed.assert_not_called()
+
+    def test_title_role_on_a_plain_genre_does_not_hide_it(self):
+        response = self.analyze("신나느 힙합 추천해줘", [
+            dict(role="title", evidence="힙합 추천해줘", keyword="힙합")])
+        self.assertEqual(set(response["applicable_label_ids"]), {"energetic", "hiphop"})
+        self.assertEqual(response["unsupported_conditions"], [])
+
+    def test_target_repair_respects_scope_and_explicit_uplift(self):
+        for text in ("제목이 슬픈 발라드", "가사에 나오는 재즈", "친구가 좋아하는 록",
+                     "어제 들었던 팝", "안 듣는 힙합", "슬픈 발라드는 빼고", "케이팝", "팝콘", "기록"):
+            with self.subTest(text=text):
+                self.assertFalse(pipeline.explicit_target(text)[0])
+        response = self.analyze("기분전환이 필요할 때 듣는 신나는 팝", [
+            dict(role="intent", evidence="기분전환이 필요할 때", keyword="기분전환")])
+        self.assertEqual({r["id"] for r in response["labels"]}, {"uplift", "energetic", "pop"})
+
     def test_other_listeners_preference_is_not_a_warning(self):
         for intro, warning in [
             ("친구는 힙합 좋아하는데 나는", "힙합 좋아하는데"),

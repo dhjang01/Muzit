@@ -44,6 +44,10 @@ title에는 명시적인 제목 검색 조건을, unsupported에는 그 밖의 �
 지원하는 장르라도 명시적으로 제외하라는 요청은 unsupported입니다. '상관없다'고 한 조건, 단순 배경 설명은 생략하세요.
 다른 조건을 수식하는 말과 실제 선곡 조건을 구별하세요. 곡명이나 가사에만 등장한 단어는 intent가 아닙니다.
 문장 끝에 장르만 단독으로 나와도 남은 요청의 핵심입니다. '출근할 때 들을 록'은 '출근'과 '록' 두 항목입니다.
+'재즈랑 팝을 섞어 줘'는 재즈, 팝 두 intent입니다. 연결 표현과 재생 명령은 조건이 아닙니다.
+'록은 빼고 차분한 발라드만'은 unsupported('록은 빼고'), intent('차분한'), intent('발라드')입니다.
+현재 기분과 원하는 음악을 구분하세요. 기분이 가라앉았다는 말만으로 기분전환을 요청한 것은 아닙니다.
+남의 취향과 내 요청을 비교하면 내 요청만 남기세요. 공부 같은 활동과 집중 같은 목적은 각각 추출하세요.
 단독으로 쓰인 '곡', '음악', '노래', '추천', '플레이리스트'는 조건이 아닙니다.
 '듣기 좋은', '듣고 싶은', '들을 만한 노래' 같은 일반 표현은 intent와 unsupported 모두에서 생략하세요.
 단, '퇴근길에 들을 신나는 노래'에서 '퇴근길'과 '신나는'은 각각 독립된 intent입니다.
@@ -230,6 +234,59 @@ def visible_warnings(sentence, unsupported):
             if warning not in intro.group() or warning in sentence[intro.end():]]
 
 
+# Repair only a complete, positive music request at the end of a sentence.
+# A scan over the entire sentence can turn an exclusion or somebody else's
+# preference into a request. Keep the normal model path for ambiguous contexts.
+_GENRES = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] == "장르")
+_MOODS = "|".join(re.escape(r["label"]) for r in LABELS if r["dimension"] == "분위기")
+_MOOD_TYPOS = {r["label"][:-1] + "느": r["label"] for r in LABELS
+               if r["dimension"] == "분위기" and r["label"].endswith("는")}
+_MOOD_WORD = "|".join([_MOODS, "잔잔한", *_MOOD_TYPOS])
+_TARGET_TERM = re.compile(rf"{_MOOD_WORD}|{_GENRES}|피아노|연주곡")
+_TARGET_NOUN = rf"(?:{_GENRES})(?:곡|음악)?|피아노\s*연주곡"
+_TARGET = re.compile(
+    rf"(?<!\w)(?:(?P<focus>집중)하기\s*좋은\s+)?"
+    rf"(?P<music>(?:(?P<mood>{_MOOD_WORD})\s+)?"
+    rf"(?:{_TARGET_NOUN})(?:\s*(?:이랑|랑|과|와|하고|[·,])\s*(?:{_TARGET_NOUN}))?)"
+    rf"(?:만|을|를|이|가)?(?:\s*섞어(?:서)?)?"
+    rf"(?:\s*(?:{_REQUEST_ENDING}|틀어\s*줘|들려\s*줘|듣고\s*싶어|좋아)(?:요)?)?"
+    r"(?:\s*좀)?(?:\s*ㄱㄱ)?[.!?\s]*$"
+)
+_TARGET_BLOCKERS = re.compile(
+    r"""제목|곡명|가사|이름|가수|앨범|["'‘’“”]|싫|원치|않는|없던|[았었였]던|안\s*(?:듣|좋아|틀)|들었[어지]|들은\s"""
+)
+_EXCLUDED_GENRE = re.compile(rf"(?<!\w)(?:{_GENRES})(?:곡)?(?:은|는|을|를)?\s*(?:빼고|말고|제외하고)\s*$")
+_LOW_MOOD = re.compile(r"기분이?\s*(?:축\s*)?(?:처질|가라앉을|우울할)\s*때(?:\s*듣는|\s*들을)?")
+_REQUEST_WORDS = re.compile(r"오늘은?|섞어서?|듣고\s*싶어(?:요)?|틀어\s*줘|ㄱㄱ")
+
+
+def explicit_target(sentence):
+    """Return literal terms, covered spans and any explicit genre exclusion."""
+    target = _TARGET.search(sentence)
+    if not target or _TARGET_BLOCKERS.search(sentence):
+        return [], [], []
+    intro = _OTHER_PREFERENCE.match(sentence)
+    start = intro.end() if intro else 0
+    exclusion = _EXCLUDED_GENRE.search(sentence, start, target.start())
+    if _SCAN_BLOCKERS.search(sentence, start, exclusion.start() if exclusion else target.start()):
+        return [], [], []
+    spans = [target.span()]
+    warnings = []
+    if exclusion:
+        spans.append(exclusion.span())
+        warnings.append(exclusion.group().strip())
+    if intro:
+        spans.append(intro.span())
+    if target["mood"]:
+        # A low starting mood does not imply a request to raise it.
+        spans.extend(m.span() for m in _LOW_MOOD.finditer(sentence, 0, target.start()))
+    terms = [m.group() for m in _TARGET_TERM.finditer(target["music"])]
+    if target["focus"]:
+        terms.insert(0, target["focus"])
+    matches = [dict(keyword=_MOOD_TYPOS.get(t, t), evidence=t) for t in terms]
+    return matches, spans, warnings
+
+
 def is_request_condition(match, sentence, excluded_spans):
     for occurrence in re.finditer(re.escape(match["evidence"].strip()), sentence):
         if not any(lo <= occurrence.start() and occurrence.end() <= hi for lo, hi in excluded_spans):
@@ -335,7 +392,7 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
     discarded = []
     regrounded = []
     titles = []
-    unsupported = []
+    target, covered, unsupported = explicit_target(sentence) if report_unsupported else ([], [], [])
     listening_mood = LISTENING_MOOD.search(sentence) if report_unsupported else None
     for item in items:
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ("keyword", "evidence")):
@@ -351,6 +408,9 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         evidence, keyword = grounded
         condition = condition_text(evidence)
         if not condition:
+            continue
+        if target and (not is_request_condition(item, sentence, covered)
+                       or _REQUEST_WORDS.fullmatch(condition)):
             continue
         if item.get("role", "intent") == "intent":
             keyword = condition_text(keyword)
@@ -396,6 +456,7 @@ def analyze_sentence(sentence, key, *, calls=None, trace=None, split_conditions=
         if mood and not any(lo < mood.end(1) and mood.start(1) < hi for lo, hi in spans):
             matches.append(dict(keyword=mood[1], evidence=mood.group().strip()))
         matches = [m for m in matches if is_request_condition(m, sentence, spans)]
+        matches.extend(target)
     unique_matches = []
     for match in matches:
         if match["keyword"] not in seen:
